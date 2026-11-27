@@ -1,0 +1,267 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { ArrowRight, CookingPot, ExternalLink, FlaskConical, Layers3, Pencil, Plus, Save, Scale, Trash2, X } from 'lucide-react'
+import { format, type Ingredient, type Recipe } from './model'
+import { fdcFoodUrl, foods, recipePer100g, scaleNutrients, type Nutrients } from './nutrition'
+import { Button, Card, Dialog, Empty } from './ui'
+import './recipes.css'
+
+type RecipeProps = {
+  recipes: Recipe[]
+  onSave: (recipe: Recipe) => void
+  onRemove: (id: string) => void
+  onUse: (recipe: Recipe) => void
+}
+
+type DraftIngredient = { key: string; foodId: string; grams: string }
+
+const freshRow = (ingredient?: Ingredient): DraftIngredient => ({
+  key: crypto.randomUUID(),
+  foodId: ingredient?.foodId ?? '',
+  grams: ingredient ? String(ingredient.grams) : '',
+})
+
+const byId = new Map(foods.map(food => [food.id, food]))
+const ratioNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 5, useGrouping: false })
+const validWeight = (value: number) => Number.isFinite(value) && value > 0
+
+function NutrientGrid({ data }: { data: Nutrients }) {
+  return <dl className="recipe-nutrients">
+    <div><dt>Năng lượng</dt><dd>{format(data.kcal)} <small>kcal</small></dd></div>
+    <div><dt>Đạm</dt><dd>{format(data.protein)} <small>g</small></dd></div>
+    <div><dt>Carbohydrate</dt><dd>{format(data.carbs)} <small>g</small></dd></div>
+    <div><dt>Chất béo</dt><dd>{format(data.fat)} <small>g</small></dd></div>
+    <div><dt>Chất xơ</dt><dd>{format(data.fiber)} <small>g</small></dd></div>
+  </dl>
+}
+
+export function Recipes({ recipes, onSave, onRemove, onUse }: RecipeProps) {
+  const [editId, setEditId] = useState<string>()
+  const [name, setName] = useState('')
+  const [yieldText, setYieldText] = useState('')
+  const [rows, setRows] = useState<DraftIngredient[]>(() => [freshRow()])
+  const [ratioInput, setRatioInput] = useState<string>()
+  const [portionText, setPortionText] = useState('100')
+  const [removal, setRemoval] = useState<Recipe>()
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const nameInput = useRef<HTMLInputElement>(null)
+
+  const yieldGrams = Number(yieldText)
+  const ingredients = rows.map(row => ({ foodId: row.foodId, grams: Number(row.grams) }))
+  const completeIngredients = ingredients.every(row => byId.has(row.foodId) && validWeight(row.grams))
+  const per100 = completeIngredients && validWeight(yieldGrams) ? recipePer100g(ingredients, yieldGrams) : null
+  const portion = Number(portionText)
+  const portionResult = per100 && validWeight(portion) ? scaleNutrients(per100, portion) : null
+  const firstFood = byId.get(rows[0]?.foodId)
+  const ratioEnabled = Boolean(firstFood && validWeight(yieldGrams))
+  const firstWeight = ingredients[0]?.grams ?? 0
+  const ratioValue = ratioEnabled && validWeight(firstWeight) ? ratioNumber.format(firstWeight / yieldGrams) : ''
+
+  function updateRow(key: string, patch: Partial<Omit<DraftIngredient, 'key'>>) {
+    setRatioInput(undefined)
+    setError('')
+    setRows(previous => previous.map(row => row.key === key ? { ...row, ...patch } : row))
+  }
+  function updateRatio(value: string) {
+    setRatioInput(value)
+    setError('')
+    const grams = Number(value) * yieldGrams
+    setRows(previous => previous.map((row, index) => index === 0 ? {
+      ...row, grams: validWeight(grams) ? String(grams) : '',
+    } : row))
+  }
+  function setForm(recipe?: Recipe) {
+    setEditId(recipe?.id)
+    setName(recipe?.name ?? '')
+    setYieldText(recipe ? String(recipe.yieldGrams) : '')
+    setRows(recipe?.ingredients.length ? recipe.ingredients.map(freshRow) : [freshRow()])
+    setRatioInput(undefined)
+    setError('')
+    setMessage('')
+  }
+  function scrollToForm() {
+    nameInput.current?.focus()
+  }
+  function loadExample() {
+    setForm({
+      id: '', name: 'Ruốc ức gà nhà làm', yieldGrams: 100,
+      ingredients: [{ foodId: 'chicken-breast-roasted', grams: 300 }],
+    })
+    setEditId(undefined)
+    setMessage('Đã điền mẫu minh họa. Sửa số cân thực tế của mẻ ruốc trước khi lưu.')
+    scrollToForm()
+  }
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!name.trim() || !per100) {
+      setError('Điền tên, chọn thực phẩm và nhập khối lượng dương cho từng nguyên liệu và thành phẩm.')
+      return
+    }
+    const displayName = name.trim()
+    const recipe = { id: editId ?? crypto.randomUUID(), name: displayName, ingredients, yieldGrams }
+    onSave(recipe)
+    setEditId(recipe.id)
+    setName(displayName)
+    setError('')
+    setMessage('Đã lưu ' + displayName + '.')
+  }
+
+  return <div className="recipes">
+    <div className="recipe-layout">
+      <Card className="recipe-panel">
+        <div className="recipe-panel-head">
+          <div>
+            <p className="eyebrow">Tự định lượng</p>
+            <h2>{editId ? 'Chỉnh công thức' : 'Tạo công thức'}</h2>
+          </div>
+          <Button className="recipe-example" onClick={loadExample}><FlaskConical size={16} aria-hidden /> Mẫu ruốc gà</Button>
+        </div>
+
+        <form className="recipe-form" onSubmit={save} noValidate>
+          <div className="recipe-form-top">
+            <label className="recipe-field">
+              <span>Tên công thức</span>
+              <input type="text" ref={nameInput} value={name} onChange={event => { setName(event.target.value); setError('') }} placeholder="Ví dụ: Ruốc ức gà nhà làm" maxLength={80} required />
+            </label>
+            <label className="recipe-field">
+              <span>Khối lượng thành phẩm</span>
+              <span className="recipe-input-unit">
+                <input type="number" inputMode="decimal" value={yieldText} step="any" min="0" required placeholder="100" onChange={event => {
+                  setYieldText(event.target.value)
+                  setRatioInput(undefined)
+                  setError('')
+                }} />
+                <span aria-hidden>g</span>
+              </span>
+            </label>
+          </div>
+
+          <fieldset className="recipe-ingredients">
+            <legend>Nguyên liệu</legend>
+            <p className="recipe-help">Chọn đúng trạng thái lúc cân, ví dụ ức gà sống hoặc ức gà đã nấu chín.</p>
+            <div className="recipe-ingredient-rows">
+              {rows.map((row, index) => {
+                const food = byId.get(row.foodId)
+                return <div key={row.key} className="recipe-ingredient">
+                  <label className="recipe-field recipe-ingredient-food">
+                    <span>Nguyên liệu {index + 1}</span>
+                    <select value={row.foodId} onChange={event => updateRow(row.key, { foodId: event.target.value })} required>
+                      <option value="" disabled>Chọn thực phẩm</option>
+                      {foods.map(item => <option key={item.id} value={item.id}>{item.vi}</option>)}
+                    </select>
+                  </label>
+                  <label className="recipe-field">
+                    <span>Khối lượng <span className="sr-only">nguyên liệu {index + 1}</span></span>
+                    <span className="recipe-input-unit">
+                      <input type="number" inputMode="decimal" step="any" min="0" required value={row.grams} onChange={event => updateRow(row.key, { grams: event.target.value })} placeholder="0" />
+                      <span aria-hidden>g</span>
+                    </span>
+                  </label>
+                  <Button variant="icon" className="recipe-remove-row" aria-label={'Xóa nguyên liệu ' + (index + 1)} disabled={rows.length === 1}
+                    onClick={() => {
+                      setRows(previous => previous.filter(it => it.key !== row.key))
+                      setRatioInput(undefined)
+                    }}><X size={16} aria-hidden /></Button>
+                  {food && <div className="recipe-basis">
+                    <span>{food.basis}</span>
+                    <a href={fdcFoodUrl(food.fdcId)} target="_blank" rel="noreferrer" aria-label={'Mở dữ liệu USDA của ' + food.vi}>USDA <ExternalLink size={12} aria-hidden /></a>
+                  </div>}
+                </div>
+              })}
+            </div>
+            <Button className="recipe-add-row" onClick={() => setRows(previous => [...previous, freshRow()])}><Plus size={16} aria-hidden /> Thêm nguyên liệu</Button>
+          </fieldset>
+
+          <div className="recipe-ratio">
+            <span className="recipe-ratio-icon"><Scale size={20} aria-hidden /></span>
+            <div>
+              <label className="recipe-field">
+                <span>Tỷ lệ quy đổi</span>
+                <span className="recipe-ratio-fields">
+                  <input type="number" inputMode="decimal" step="any" min="0" aria-label="Số gam nguyên liệu đầu tiên cho 1 gam thành phẩm"
+                    aria-describedby="recipe-ratio-note" value={ratioInput ?? ratioValue} onChange={event => updateRatio(event.target.value)} disabled={!ratioEnabled} placeholder="3" />
+                  <span>g nguyên liệu đầu tiên / 1 g thành phẩm</span>
+                </span>
+              </label>
+              <p className="recipe-help" id="recipe-ratio-note">{ratioEnabled
+                ? 'Chỉnh tỷ lệ này để đổi khối lượng của ' + firstFood?.vi + ', giữ nguyên các nguyên liệu khác.'
+                : 'Chọn nguyên liệu đầu tiên và nhập khối lượng thành phẩm để chỉnh tỷ lệ.'}</p>
+            </div>
+          </div>
+
+          {error && <p className="recipe-error" role="alert">{error}</p>}
+          <div className="recipe-actions">
+            <Button variant="primary" type="submit"><Save size={16} aria-hidden /> Lưu công thức</Button>
+            {editId && <Button onClick={() => { setForm(); scrollToForm() }}>Tạo công thức khác</Button>}
+          </div>
+          <p className="recipe-feedback" role="status">{message}</p>
+        </form>
+      </Card>
+
+      <div className="recipe-aside">
+        <Card className="recipe-panel recipe-preview">
+          <div className="recipe-panel-head">
+            <div><p className="eyebrow">Giá trị ước tính</p><h2>Tính theo phần ăn</h2></div>
+            <span className="recipe-ratio-icon"><CookingPot size={19} aria-hidden /></span>
+          </div>
+          <label className="recipe-field recipe-portion-field">
+            <span>Khẩu phần thành phẩm</span>
+            <span className="recipe-input-unit">
+              <input type="number" inputMode="decimal" min="0" step="any" value={portionText} onChange={event => setPortionText(event.target.value)} />
+              <span aria-hidden>g</span>
+            </span>
+          </label>
+          {portionResult ? <NutrientGrid data={portionResult} /> : <p className="recipe-preview-empty">{per100 ? 'Nhập khối lượng phần ăn lớn hơn 0 g.' : 'Điền nguyên liệu và cân nặng thành phẩm để xem kết quả.'}</p>}
+        </Card>
+
+        <Card className="recipe-panel recipe-example-note">
+          <Layers3 size={20} aria-hidden />
+          <div><h3>Ví dụ ruốc ức gà</h3>
+            <p>300 g ức gà chín cho 100 g ruốc thì 1 g ruốc tương ứng 3 g ức gà chín. Cân mẻ của bạn để có tỷ lệ phù hợp.</p>
+            <p>Mẫu này dùng số liệu USDA của ức gà nướng bỏ da. Tính cả dầu hoặc gia vị còn trong thành phẩm. Nhiệt và phần nước bỏ đi có thể làm giá trị thực tế khác ước tính.</p>
+          </div>
+        </Card>
+      </div>
+    </div>
+
+    <Card className="recipe-panel recipe-library">
+      <div className="recipe-panel-head">
+        <div><p className="eyebrow">Kho công thức</p><h2>Công thức đã lưu</h2></div>
+        <span className="recipe-count">{recipes.length}</span>
+      </div>
+      {recipes.length === 0 ? <Empty title="Chưa có công thức" detail="Lưu một công thức để tính khẩu phần cho những lần sau." /> :
+        <ul>
+          {recipes.map(recipe => {
+            const preview = recipePer100g(recipe.ingredients, recipe.yieldGrams)
+            return <li key={recipe.id} className="recipe-library-entry">
+              <span className="recipe-ratio-icon"><CookingPot size={18} aria-hidden /></span>
+              <div className="recipe-library-copy">
+                <h3>{recipe.name}</h3>
+                <p>{recipe.ingredients.length} nguyên liệu · {format(recipe.yieldGrams)} g thành phẩm{preview ? ' · ' + format(preview.kcal) + ' kcal / 100 g' : ''}</p>
+              </div>
+              <div className="recipe-library-actions">
+                <Button variant="icon" aria-label={'Chỉnh ' + recipe.name} onClick={() => { setForm(recipe); scrollToForm() }}><Pencil size={16} aria-hidden /></Button>
+                <Button variant="icon" aria-label={'Xóa ' + recipe.name} onClick={() => setRemoval(recipe)}><Trash2 size={16} aria-hidden /></Button>
+                <Button onClick={() => onUse(recipe)} aria-label={'Tính khẩu phần ' + recipe.name}>Tính khẩu phần <ArrowRight size={16} aria-hidden /></Button>
+              </div>
+            </li>
+          })}
+        </ul>}
+    </Card>
+
+    {removal && <Dialog title="Xóa công thức?" onClose={() => setRemoval(undefined)}>
+      <div className="recipe-confirm">
+        <p>“{removal.name}” sẽ được xóa khỏi kho công thức trên trình duyệt này.</p>
+        <div className="recipe-actions">
+          <Button onClick={() => setRemoval(undefined)}>Giữ lại</Button>
+          <Button variant="primary" onClick={() => {
+            onRemove(removal.id)
+            if (editId === removal.id) setForm()
+            setRemoval(undefined)
+            setMessage('Đã xóa ' + removal.name + '.')
+          }}><Trash2 size={16} aria-hidden /> Xóa công thức</Button>
+        </div>
+      </div>
+    </Dialog>}
+  </div>
+}
