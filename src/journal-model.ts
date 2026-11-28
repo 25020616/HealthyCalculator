@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import { nutrientKeys, type Nutrients } from './nutrition'
 
-export type JournalEntry = { id: string; label: string; grams: number; date: string }
+export type JournalMealItem = { label: string; grams: number }
+export type JournalMeal = { items: readonly JournalMealItem[]; nutrients: Nutrients; date: string }
+export type JournalEntry = JournalMealItem & {
+  id: string
+  date: string
+  items?: JournalMealItem[]
+  nutrients?: Nutrients
+}
 
 const key = 'healthy-calculator.journal.v1'
 const maxLabelLength = 512
@@ -20,19 +28,46 @@ function parseDate(value: string) {
   if (Number(year) > 0 && localDateKey(date) === value) return date
 }
 
-export function isJournalEntry(value: unknown): value is JournalEntry {
+function isMealItem(value: unknown): value is JournalMealItem {
   if (typeof value !== 'object' || value === null) return false
-  const entry = value as Partial<JournalEntry>
-  return typeof entry.id === 'string' && Boolean(entry.id) &&
-    typeof entry.label === 'string' && Boolean(entry.label.trim()) && entry.label.length <= maxLabelLength &&
-    typeof entry.grams === 'number' && Number.isFinite(entry.grams) && entry.grams > 0 &&
-    typeof entry.date === 'string' && Boolean(parseDate(entry.date))
+  const item = value as Partial<JournalMealItem>
+  return typeof item.label === 'string' && Boolean(item.label.trim()) && item.label.length <= maxLabelLength &&
+    typeof item.grams === 'number' && Number.isFinite(item.grams) && item.grams > 0
+}
+
+function areMealItems(value: unknown): value is JournalMealItem[] {
+  if (!Array.isArray(value) || value.length === 0) return false
+  for (const item of value) if (!isMealItem(item)) return false
+  return true
+}
+
+function isNutrientSnapshot(value: unknown): value is Nutrients {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const nutrients = value as Partial<Nutrients>
+  return nutrientKeys.every(key => {
+    const amount = nutrients[key]
+    return amount === null || (typeof amount === 'number' && Number.isFinite(amount) && amount >= 0)
+  })
+}
+
+export function isJournalEntry(value: unknown): value is JournalEntry {
+  if (!isMealItem(value)) return false
+  const entry = value as JournalMealItem & Partial<JournalEntry>
+  if (typeof entry.id !== 'string' || !entry.id || typeof entry.date !== 'string' || !parseDate(entry.date)) return false
+  if (entry.items === undefined && entry.nutrients === undefined) return true
+  if (!areMealItems(entry.items) || !isNutrientSnapshot(entry.nutrients)) return false
+  const grams = entry.items.reduce((sum, item) => sum + item.grams, 0)
+  return Number.isFinite(grams) && Math.abs(grams - entry.grams) <= entry.grams * Number.EPSILON * 2
+}
+
+export function normalizeJournalEntries(input: unknown): JournalEntry[] {
+  return Array.isArray(input) ? input.filter(isJournalEntry) : []
 }
 
 function loadEntries(): JournalEntry[] | null {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-    return Array.isArray(stored) ? stored.filter(isJournalEntry) : null
+    return Array.isArray(stored) ? normalizeJournalEntries(stored) : null
   } catch {
     return null
   }
@@ -91,6 +126,25 @@ export function useJournal() {
     return true
   }
 
+  function addMeal({ items, nutrients, date }: JournalMeal): JournalEntry | null {
+    if (!areMealItems(items) || !isNutrientSnapshot(nutrients) || !parseDate(date) || date > localDateKey()) return null
+    const snapshot = items.map(item => ({ label: item.label.trim(), grams: item.grams }))
+    const grams = snapshot.reduce((sum, item) => sum + item.grams, 0)
+    if (!Number.isFinite(grams)) return null
+    const summary = snapshot.map(item => item.label).join(' + ')
+    const { kcal, protein, carbs, fat, fiber } = nutrients
+    const entry: JournalEntry = {
+      id: crypto.randomUUID(),
+      label: summary.length <= maxLabelLength ? summary : snapshot[0].label,
+      grams,
+      date,
+      items: snapshot,
+      nutrients: { kcal, protein, carbs, fat, fiber },
+    }
+    update(previous => [entry, ...previous])
+    return entry
+  }
+
   function remove(id: string) {
     update(previous => previous.filter(entry => entry.id !== id))
   }
@@ -101,8 +155,8 @@ export function useJournal() {
   }
 
   function restoreMany(incoming: readonly JournalEntry[]) {
-    update(previous => [...new Map([...previous, ...incoming].map(entry => [entry.id, entry])).values()])
+    update(previous => [...new Map([...previous, ...normalizeJournalEntries(incoming)].map(entry => [entry.id, entry])).values()])
   }
 
-  return { entries, add, remove, restore, restoreMany, storageIssue }
+  return { entries, add, addMeal, remove, restore, restoreMany, storageIssue }
 }

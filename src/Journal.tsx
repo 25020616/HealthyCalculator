@@ -1,5 +1,5 @@
 import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { CalendarDays, ChartNoAxesCombined, History, List, Trash2, Undo2 } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, ChevronDown, History, List, Trash2, Undo2, Utensils } from 'lucide-react'
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { useI18n } from './i18n'
 import { buildJournalSeries, type JournalEntry } from './journal-model'
@@ -10,6 +10,14 @@ type JournalProps = {
   entries: readonly JournalEntry[]
   remove: (id: string) => void
   restore?: (entry: JournalEntry) => void
+  onView?: (entry: JournalEntry) => void
+}
+
+const mealCopy = {
+  vi: { open: 'Xem thành phần dinh dưỡng đã lưu', items: 'Món trong phần ăn' },
+  en: { open: 'View saved nutrition', items: 'Foods in this portion' },
+  ja: { open: '保存した栄養情報を見る', items: 'この分量に含まれる食品' },
+  ko: { open: '저장한 영양 정보 보기', items: '이 분량에 포함된 음식' },
 }
 
 const ranges = [7, 30, 90] as const
@@ -177,8 +185,9 @@ function JournalChart({ entries }: { entries: readonly JournalEntry[] }) {
   </Card>
 }
 
-export function Journal({ entries, remove, restore }: JournalProps) {
-  const { t, formatNumber, formatDate } = useI18n()
+export function Journal({ entries, remove, restore, onView }: JournalProps) {
+  const { t, locale, formatNumber, formatDate } = useI18n()
+  const copy = mealCopy[locale]
   const [undo, setUndo] = useState<JournalEntry>()
   const [visible, setVisible] = useState(8)
   const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date))
@@ -194,14 +203,25 @@ export function Journal({ entries, remove, restore }: JournalProps) {
         <ul className="journal-log-list">
           {sorted.slice(0, visible).map(entry => {
             const date = formatDate(new Date(entry.date + 'T12:00:00'), entryOptions)
-            return <li key={entry.id}>
-              <span className="journal-log-icon"><CalendarDays size={16} aria-hidden /></span>
+            const items = entry.items
+            const EntryIcon = items ? Utensils : CalendarDays
+            return <li key={entry.id} data-grouped={!!items || undefined}>
+              <span className="journal-log-icon"><EntryIcon size={16} aria-hidden /></span>
               <div className="journal-log-name">
-                <strong>{entry.label}</strong>
+                {items && entry.nutrients && onView ? <Button variant="quiet" className="journal-meal-open"
+                  aria-label={entry.label + ' · ' + copy.open} title={copy.open} onClick={() => onView(entry)}>
+                  <strong>{entry.label}</strong><ArrowUpRight size={14} aria-hidden />
+                </Button> : <strong>{entry.label}</strong>}
                 <span>{formatNumber(entry.grams)} g <span aria-hidden>·</span> <time dateTime={entry.date}>{date}</time></span>
               </div>
               <Button variant="icon" aria-label={t('Xóa {name} ngày {date}', { name: entry.label, date })}
                 onClick={() => { remove(entry.id); setUndo(entry) }}><Trash2 size={15} aria-hidden /></Button>
+              {items && items.length > 1 && <details className="journal-meal-items">
+                <summary><ChevronDown size={14} aria-hidden /> {copy.items} ({formatNumber(items.length)})</summary>
+                <ul>{items.map((item, index) => <li key={index}>
+                  <span>{item.label}</span><span>{formatNumber(item.grams)} g</span>
+                </li>)}</ul>
+              </details>}
             </li>
           })}
         </ul>}

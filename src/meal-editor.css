@@ -1,0 +1,250 @@
+.portion-card {
+  --meal-accent: #8edbcc;
+  --meal-accent-end: #67c7b6;
+  position: relative;
+}
+
+.portion-card:has(.meal-actions-menu, .food-picker[data-open]) { z-index: 5; }
+
+.meal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-bottom: 15px;
+}
+
+.meal-head p:not(.eyebrow) {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: .81rem;
+  line-height: 1.55;
+}
+
+.meal-add:not(.button) {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.meal-add > .button,
+.meal-add.button { justify-self: start; }
+
+.meal-items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meal-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.meal-item:has(.meal-actions-menu, .food-picker[data-open]) { z-index: 2; }
+
+.meal-item-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.meal-item-icon {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--meal-accent) 24%, transparent);
+  border-radius: 9px;
+  color: var(--meal-accent);
+  background: color-mix(in srgb, var(--meal-accent) 12%, var(--surface));
+}
+
+.meal-item-copy {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.meal-item-copy strong { font-size: .83rem; font-weight: 720; }
+.meal-item-copy small { color: var(--muted); font-size: .72rem; }
+
+.meal-item-grams {
+  flex: none;
+  align-self: center;
+  margin-inline-start: auto;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: .75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.meal-item-actions { position: relative; justify-self: end; }
+
+.meal-item-actions > .button {
+  border-radius: 10px;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.meal-item-actions > .button:hover,
+.meal-item-actions > .button[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.meal-actions-menu {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(100% + 5px);
+  inset-inline-end: 0;
+  display: grid;
+  gap: 2px;
+  inline-size: max-content;
+  min-inline-size: 150px;
+  max-inline-size: min(245px, calc(100vw - 68px));
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line-raised);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 12px 28px #020614bb, inset 0 1px 0 #d3e6ff14;
+}
+
+.meal-actions-menu :is(.button, [role="menuitem"]) {
+  width: 100%;
+  min-height: 38px;
+  justify-content: flex-start;
+  gap: 7px;
+  padding-inline: 9px;
+  border-radius: 8px;
+  background: transparent;
+  border-color: transparent;
+  text-align: start;
+  white-space: normal;
+}
+
+.meal-actions-menu :is(.button, [role="menuitem"]):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--meal-accent) 12%, var(--panel));
+}
+
+.meal-actions-menu :is(.button, [role="menuitem"]):focus-visible { outline-offset: -2px; }
+.meal-actions-menu :is(.danger, .meal-remove, [data-danger]) { color: #f6acba; }
+
+.meal-item-editor {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 55%, var(--surface));
+}
+
+.meal-item-editor .portion-fields { gap: 9px; }
+
+.meal-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.meal-save-form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 11px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.meal-save-form label {
+  display: grid;
+  flex: 1 1 126px;
+  gap: 5px;
+  min-width: 0;
+  max-width: 190px;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 680;
+}
+
+.meal-save-form .button {
+  min-height: 43px;
+  white-space: normal;
+}
+
+.meal-save-form .button-primary {
+  --accent: var(--meal-accent);
+  --accent-end: var(--meal-accent-end);
+  border-color: color-mix(in srgb, var(--meal-accent) 55%, transparent);
+}
+
+.meal-save-form .button-primary:not(:disabled):hover {
+  box-shadow: 0 5px 15px color-mix(in srgb, var(--meal-accent) 32%, transparent);
+}
+
+.meal-saved-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  margin: 9px 0 0;
+  color: var(--meal-accent);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
+.meal-saved-status:empty { display: none; }
+.meal-saved-status svg { flex: none; }
+
+.meal-composition-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.meal-composition-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+.meal-composition-head .meal-composition-label { overflow-wrap: anywhere; color: var(--ink); }
+
+@media (max-width: 520px) {
+  .meal-item { gap: 5px; padding-block: 4px; }
+  .meal-item-main { gap: 6px; }
+  .meal-item-icon { flex-basis: 26px; width: 26px; height: 26px; border-radius: 8px; }
+  .meal-item-icon svg { width: 14px; height: 14px; }
+  .meal-item-actions > .button { width: 44px; min-width: 44px; min-height: 44px; }
+  .meal-actions-menu :is(.button, [role="menuitem"]) { min-height: 44px; }
+  .meal-save-form label { max-width: none; }
+}

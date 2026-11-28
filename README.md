@@ -18,7 +18,7 @@ Mẫu ruốc ức gà gồm 300 g ức gà đã nướng cho 100 g thành phẩm
 
 ## Nhật ký
 
-Chọn món và khối lượng, sau đó bấm **Lưu khẩu phần** và chọn ngày. Biểu đồ trang **Tổng quan** đếm số mục đã lưu từng ngày trong 7, 30 hoặc 90 ngày. Năng lượng và thành phần dinh dưỡng hiển thị khi tính từng khẩu phần.
+Trong máy tính khẩu phần, bấm **Thêm món**, chọn món và nhập khối lượng. Chọn ngày ăn rồi bấm **Lưu khẩu phần** để ghi các món thành một mục. Mở mục này trong nhật ký để xem lại thành phần tại thời điểm lưu. Biểu đồ trang **Tổng quan** đếm số mục đã lưu từng ngày trong 7, 30 hoặc 90 ngày.
 
 **Khẩu phần ăn hằng ngày bạn chọn** là danh sách riêng theo ngày và bữa. Danh sách nhận thực phẩm và công thức tự lưu. Số gram có thể để trống.
 
