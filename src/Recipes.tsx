@@ -1,11 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, CookingPot, ExternalLink, FlaskConical, Layers3, Pencil, Plus, Save, Scale, Trash2, X } from 'lucide-react'
+import type { Catalog } from './catalog'
+import { FoodPicker } from './FoodPicker'
 import { format, type Ingredient, type Recipe } from './model'
-import { fdcFoodUrl, foods, recipePer100g, scaleNutrients, type Nutrients } from './nutrition'
+import { fdcFoodUrl, formatNutrient, recipePer100g, scaleNutrients, type Nutrients } from './nutrition'
 import { Button, Card, Dialog, Empty } from './ui'
 import './recipes.css'
 
 type RecipeProps = {
+  catalog: Catalog
   recipes: Recipe[]
   onSave: (recipe: Recipe) => void
   onRemove: (id: string) => void
@@ -20,21 +23,30 @@ const freshRow = (ingredient?: Ingredient): DraftIngredient => ({
   grams: ingredient ? String(ingredient.grams) : '',
 })
 
-const byId = new Map(foods.map(food => [food.id, food]))
 const ratioNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 5, useGrouping: false })
 const validWeight = (value: number) => Number.isFinite(value) && value > 0
+const nutrientLabels = [
+  ['kcal', 'Năng lượng', 'kcal'],
+  ['protein', 'Đạm', 'g'],
+  ['carbs', 'Carbohydrate', 'g'],
+  ['fat', 'Chất béo', 'g'],
+  ['fiber', 'Chất xơ', 'g'],
+] as const
 
 function NutrientGrid({ data }: { data: Nutrients }) {
-  return <dl className="recipe-nutrients">
-    <div><dt>Năng lượng</dt><dd>{format(data.kcal)} <small>kcal</small></dd></div>
-    <div><dt>Đạm</dt><dd>{format(data.protein)} <small>g</small></dd></div>
-    <div><dt>Carbohydrate</dt><dd>{format(data.carbs)} <small>g</small></dd></div>
-    <div><dt>Chất béo</dt><dd>{format(data.fat)} <small>g</small></dd></div>
-    <div><dt>Chất xơ</dt><dd>{format(data.fiber)} <small>g</small></dd></div>
-  </dl>
+  return <>
+    <dl className="recipe-nutrients">
+      {nutrientLabels.map(([key, label, unit]) => <div key={key}>
+        <dt>{label}</dt>
+        <dd>{formatNutrient(data[key])}{data[key] !== null && <> <small>{unit}</small></>}</dd>
+      </div>)}
+    </dl>
+    {nutrientLabels.some(([key]) => data[key] === null) &&
+      <p className="recipe-help recipe-unknown-note">Dấu — cho biết ít nhất một nguyên liệu thiếu số liệu về chất đó.</p>}
+  </>
 }
 
-export function Recipes({ recipes, onSave, onRemove, onUse }: RecipeProps) {
+export function Recipes({ catalog, recipes, onSave, onRemove, onUse }: RecipeProps) {
   const [editId, setEditId] = useState<string>()
   const [name, setName] = useState('')
   const [yieldText, setYieldText] = useState('')
@@ -48,11 +60,10 @@ export function Recipes({ recipes, onSave, onRemove, onUse }: RecipeProps) {
 
   const yieldGrams = Number(yieldText)
   const ingredients = rows.map(row => ({ foodId: row.foodId, grams: Number(row.grams) }))
-  const completeIngredients = ingredients.every(row => byId.has(row.foodId) && validWeight(row.grams))
-  const per100 = completeIngredients && validWeight(yieldGrams) ? recipePer100g(ingredients, yieldGrams) : null
+  const per100 = recipePer100g(ingredients, yieldGrams, catalog.byId)
   const portion = Number(portionText)
   const portionResult = per100 && validWeight(portion) ? scaleNutrients(per100, portion) : null
-  const firstFood = byId.get(rows[0]?.foodId)
+  const firstFood = catalog.byId.get(rows[0]?.foodId)
   const ratioEnabled = Boolean(firstFood && validWeight(yieldGrams))
   const firstWeight = ingredients[0]?.grams ?? 0
   const ratioValue = ratioEnabled && validWeight(firstWeight) ? ratioNumber.format(firstWeight / yieldGrams) : ''
@@ -93,6 +104,10 @@ export function Recipes({ recipes, onSave, onRemove, onUse }: RecipeProps) {
   }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (ingredients.some(row => row.foodId && !catalog.byId.has(row.foodId))) {
+      setError('Chờ danh mục tải xong hoặc chọn lại nguyên liệu chưa có trong danh mục.')
+      return
+    }
     if (!name.trim() || !per100) {
       setError('Điền tên, chọn thực phẩm và nhập khối lượng dương cho từng nguyên liệu và thành phẩm.')
       return
@@ -141,15 +156,13 @@ export function Recipes({ recipes, onSave, onRemove, onUse }: RecipeProps) {
             <p className="recipe-help">Chọn đúng trạng thái lúc cân, ví dụ ức gà sống hoặc ức gà đã nấu chín.</p>
             <div className="recipe-ingredient-rows">
               {rows.map((row, index) => {
-                const food = byId.get(row.foodId)
+                const food = catalog.byId.get(row.foodId)
+                const noteId = 'recipe-food-note-' + row.key
                 return <div key={row.key} className="recipe-ingredient">
-                  <label className="recipe-field recipe-ingredient-food">
-                    <span>Nguyên liệu {index + 1}</span>
-                    <select value={row.foodId} onChange={event => updateRow(row.key, { foodId: event.target.value })} required>
-                      <option value="" disabled>Chọn thực phẩm</option>
-                      {foods.map(item => <option key={item.id} value={item.id}>{item.vi}</option>)}
-                    </select>
-                  </label>
+                  <FoodPicker catalog={catalog} value={row.foodId} label={'Nguyên liệu ' + (index + 1)}
+                    className="recipe-ingredient-food" required invalid={Boolean(error && !food)}
+                    ariaDescribedBy={food || row.foodId ? noteId : undefined}
+                    onChange={foodId => updateRow(row.key, { foodId })} />
                   <label className="recipe-field">
                     <span>Khối lượng <span className="sr-only">nguyên liệu {index + 1}</span></span>
                     <span className="recipe-input-unit">
@@ -162,10 +175,11 @@ export function Recipes({ recipes, onSave, onRemove, onUse }: RecipeProps) {
                       setRows(previous => previous.filter(it => it.key !== row.key))
                       setRatioInput(undefined)
                     }}><X size={16} aria-hidden /></Button>
-                  {food && <div className="recipe-basis">
+                  {food && <div className="recipe-basis" id={noteId}>
                     <span>{food.basis}</span>
                     <a href={fdcFoodUrl(food.fdcId)} target="_blank" rel="noreferrer" aria-label={'Mở dữ liệu USDA của ' + food.vi}>USDA <ExternalLink size={12} aria-hidden /></a>
                   </div>}
+                  {!food && row.foodId && <p className="recipe-basis" id={noteId}>Nguyên liệu này chưa có trong danh mục đã tải.</p>}
                 </div>
               })}
             </div>
@@ -232,12 +246,12 @@ export function Recipes({ recipes, onSave, onRemove, onUse }: RecipeProps) {
       {recipes.length === 0 ? <Empty title="Chưa có công thức" detail="Lưu một công thức để tính khẩu phần cho những lần sau." /> :
         <ul>
           {recipes.map(recipe => {
-            const preview = recipePer100g(recipe.ingredients, recipe.yieldGrams)
+            const preview = recipePer100g(recipe.ingredients, recipe.yieldGrams, catalog.byId)
             return <li key={recipe.id} className="recipe-library-entry">
               <span className="recipe-ratio-icon"><CookingPot size={18} aria-hidden /></span>
               <div className="recipe-library-copy">
                 <h3>{recipe.name}</h3>
-                <p>{recipe.ingredients.length} nguyên liệu · {format(recipe.yieldGrams)} g thành phẩm{preview ? ' · ' + format(preview.kcal) + ' kcal / 100 g' : ''}</p>
+                <p>{recipe.ingredients.length} nguyên liệu · {format(recipe.yieldGrams)} g thành phẩm{preview && preview.kcal !== null ? ' · ' + formatNutrient(preview.kcal) + ' kcal / 100 g' : ''}</p>
               </div>
               <div className="recipe-library-actions">
                 <Button variant="icon" aria-label={'Chỉnh ' + recipe.name} onClick={() => { setForm(recipe); scrollToForm() }}><Pencil size={16} aria-hidden /></Button>

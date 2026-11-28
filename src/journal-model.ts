@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 export type JournalEntry = { id: string; label: string; grams: number; date: string }
 
 const key = 'healthy-calculator.journal.v1'
+const maxLabelLength = 512
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export function localDateKey(date = new Date()) {
@@ -23,7 +24,7 @@ function isJournalEntry(value: unknown): value is JournalEntry {
   if (typeof value !== 'object' || value === null) return false
   const entry = value as Partial<JournalEntry>
   return typeof entry.id === 'string' && Boolean(entry.id) &&
-    typeof entry.label === 'string' && Boolean(entry.label.trim()) && entry.label.length <= 100 &&
+    typeof entry.label === 'string' && Boolean(entry.label.trim()) && entry.label.length <= maxLabelLength &&
     typeof entry.grams === 'number' && Number.isFinite(entry.grams) && entry.grams > 0 &&
     typeof entry.date === 'string' && Boolean(parseDate(entry.date))
 }
@@ -83,7 +84,7 @@ export function useJournal() {
 
   function add(label: string, grams: number, date: string) {
     const normalized = label.trim()
-    if (normalized.length === 0 || normalized.length > 100 || grams <= 0 || !Number.isFinite(grams) ||
+    if (normalized.length === 0 || normalized.length > maxLabelLength || grams <= 0 || !Number.isFinite(grams) ||
       !parseDate(date) || date > localDateKey()) return false
     const entry = { id: crypto.randomUUID(), label: normalized, grams, date }
     update(previous => [entry, ...previous])

@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowLeft, ArrowUpRight, BookOpen, Calculator, Check, ChevronRight, CircleHelp, Database, Flame, FlaskConical, LayoutDashboard, Leaf, Plus, Search, Soup, Utensils } from 'lucide-react'
-import { foods, fdcFoodUrl, recipePer100g, scaleNutrients, sources, type Food, type Nutrients } from './nutrition'
+import { ArrowLeft, ArrowUpRight, BookOpen, Calculator, Check, ChevronLeft, ChevronRight, CircleHelp, Database, Flame, FlaskConical, LayoutDashboard, Leaf, Plus, RefreshCw, Search, Soup, Utensils } from 'lucide-react'
+import { fdcFoodUrl, foodSources, formatNutrient, nutrientKeys, recipePer100g, scaleNutrients, sources, type Food, type FoodSource, type NutrientAmount, type Nutrients } from './nutrition'
 import { format, loadRecipes, normalize, storeRecipes, type Recipe } from './model'
 import { Button, Card, Count, Dialog, Empty, RevealRow, Tabs, cascade, ease, rise, spring, still } from './ui'
 import { Recipes } from './Recipes'
 import { Journal } from './Journal'
 import { localDateKey, useJournal } from './journal-model'
+import { useCatalog, type Catalog } from './catalog'
+import { FoodPicker } from './FoodPicker'
+import './catalog.css'
 import './overview-motion.css'
 
 const views = [
@@ -41,6 +44,7 @@ export function App() {
   const [search, setSearch] = useState(false)
   const [storageFailed, setStorageFailed] = useState(false)
   const journal = useJournal()
+  const { catalog, status: catalogStatus, retry: retryCatalog } = useCatalog()
   const reduced = useReducedMotion()
   const main = useRef<HTMLElement>(null)
   const firstRoute = useRef(true)
@@ -107,14 +111,18 @@ export function App() {
     </motion.header>
     <main className="app-main" tabIndex={-1} ref={main} id="main">
       {(storageFailed || journal.storageIssue) && <p className="storage-warning" role="status">Trình duyệt chưa lưu được dữ liệu. Các thay đổi hiện chỉ có hiệu lực trong phiên này.</p>}
+      {catalogStatus === 'error' && <div className="catalog-alert">
+        <p role="status">Chưa tải được kho USDA đầy đủ. Các món có sẵn vẫn dùng được.</p>
+        <Button variant="quiet" onClick={retryCatalog}><RefreshCw size={14} /> Tải lại kho</Button>
+      </div>}
       <AnimatePresence mode="wait" onExitComplete={() => main.current?.focus({ preventScroll: true })}>
         <motion.div key={view} className="page-view" variants={cascade} initial={reduced ? false : 'hidden'} animate="visible"
           exit={reduced ? { opacity: 1, transition: { duration: 0 } } : { opacity: 0, scale: .988, y: -8, filter: 'blur(10px)', transition: { duration: .14, ease: 'easeOut' } }}>
-          {view === 'calculator' && <CalculatorView selected={selected} grams={grams} setGrams={setGrams} recipes={recipes} onSelect={setSelected} goRecipes={() => navigate('recipes')} journal={journal} />}
-          {view === 'foods' && <Foods onUse={useFood} />}
+          {view === 'calculator' && <CalculatorView selected={selected} grams={grams} setGrams={setGrams} recipes={recipes} onSelect={setSelected} goRecipes={() => navigate('recipes')} journal={journal} catalog={catalog} />}
+          {view === 'foods' && <Foods onUse={useFood} catalog={catalog} loading={catalogStatus === 'loading'} />}
           {view === 'recipes' && <>
             <Heading label="Công thức của tôi" title="Cân theo" accent="cách bạn làm." description="Lưu lượng nguyên liệu và khối lượng thành phẩm để dùng lại mỗi lần cân khẩu phần." />
-            <Recipes recipes={recipes} onSave={recipe => save(recipes.some(item => item.id === recipe.id) ? recipes.map(item => item.id === recipe.id ? recipe : item) : [...recipes, recipe])}
+            <Recipes recipes={recipes} catalog={catalog} onSave={recipe => save(recipes.some(item => item.id === recipe.id) ? recipes.map(item => item.id === recipe.id ? recipe : item) : [...recipes, recipe])}
               onRemove={id => { save(recipes.filter(recipe => recipe.id !== id)); if (selected.kind === 'recipe' && selected.id === id) setSelected(firstPortion) }} onUse={useRecipe} />
           </>}
           {view === 'guide' && <Guide />}
@@ -122,7 +130,7 @@ export function App() {
       </AnimatePresence>
     </main>
     <footer className="app-footer"><span><Leaf size={14} /> HealthyCalculator</span><span>Công thức và nhật ký lưu trên trình duyệt này.</span><a href="https://giahuydevtrai.online/">Gia Huy <ArrowUpRight size={13} /></a></footer>
-    {search && <QuickSearch recipes={recipes} onClose={() => setSearch(false)} onFood={useFood} onRecipe={useRecipe} onFloss={() => selectPortion({ kind: 'floss', id: sampleFloss.id })} />}
+    {search && <QuickSearch recipes={recipes} catalog={catalog} loading={catalogStatus === 'loading'} onClose={() => setSearch(false)} onFood={useFood} onRecipe={useRecipe} onFloss={() => selectPortion({ kind: 'floss', id: sampleFloss.id })} />}
   </>
 }
 
@@ -141,7 +149,7 @@ function Heading({ label, title, accent, description, actions }: { label: string
   </motion.header>
 }
 
-function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipes, journal }: {
+function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipes, journal, catalog }: {
   selected: Portion
   grams: string
   setGrams: (value: string) => void
@@ -149,6 +157,7 @@ function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipe
   onSelect: (value: Portion) => void
   goRecipes: () => void
   journal: ReturnType<typeof useJournal>
+  catalog: Catalog
 }) {
   const [logOpen, setLogOpen] = useState(false)
   const [saved, setSaved] = useState(0)
@@ -163,12 +172,17 @@ function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipe
     panel?.focus({ preventScroll: true })
     panel?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
   }
-  const food = selected.kind === 'food' ? foods.find(item => item.id === selected.id) : undefined
+  const food = selected.kind === 'food' ? catalog.byId.get(selected.id) : undefined
   const recipe = selected.kind === 'floss' ? sampleFloss : selected.kind === 'recipe' ? recipes.find(item => item.id === selected.id) : undefined
-  const per100 = food?.nutrients ?? (recipe ? recipePer100g(recipe.ingredients, recipe.yieldGrams) : null)
+  const per100 = food?.nutrients ?? (recipe ? recipePer100g(recipe.ingredients, recipe.yieldGrams, catalog.byId) : null)
   const amount = Number(grams)
-  const portion = per100 && grams.trim() && amount > 0 && amount <= 100000 ? scaleNutrients(per100, amount) : null
-  const selectedValue = selected.kind + ':' + selected.id
+  const validAmount = grams.trim() !== '' && amount > 0 && amount <= 100000
+  const portion = per100 && validAmount ? scaleNutrients(per100, amount) : null
+  const selectedValue = selected.kind === 'food' ? selected.id : selected.kind + ':' + selected.id
+  const recipeOptions = useMemo(() => [
+    { id: 'floss:' + sampleFloss.id, label: sampleFloss.name, note: 'Công thức minh họa' },
+    ...recipes.map(item => ({ id: 'recipe:' + item.id, label: item.name, note: 'Công thức của tôi' })),
+  ], [recipes])
   const selectedName = food?.vi ?? recipe?.name
   const caption = portion && selectedName ? `${format(amount)} g · ${selectedName}` : 'Chọn khẩu phần để xem chi tiết'
 
@@ -189,15 +203,11 @@ function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipe
       <Card className="card-inner portion-card" id="portion-panel" tabIndex={-1} aria-label="Thực phẩm và khối lượng">
         <div className="panel-head"><div><p className="eyebrow">Khẩu phần</p><h2>Thực phẩm &amp; khối lượng</h2></div><span className="panel-icon"><Utensils size={21} /></span></div>
         <div className="portion-fields">
-          <label>Thực phẩm hoặc công thức
-            <select value={selectedValue} onChange={event => {
-              const [kind, id] = event.target.value.split(':')
-              onSelect({ kind: kind as Portion['kind'], id })
-            }}>
-              <optgroup label="Thực phẩm USDA">{foods.map(item => <option value={'food:' + item.id} key={item.id}>{item.vi}</option>)}</optgroup>
-              <optgroup label="Công thức"><option value={'floss:' + sampleFloss.id}>{sampleFloss.name}</option>{recipes.map(item => <option key={item.id} value={'recipe:' + item.id}>{item.name}</option>)}</optgroup>
-            </select>
-          </label>
+          <FoodPicker label="Thực phẩm hoặc công thức" catalog={catalog} value={selectedValue} extraOptions={recipeOptions} onChange={value => {
+            if (value.startsWith('recipe:')) onSelect({ kind: 'recipe', id: value.slice(7) })
+            else if (value.startsWith('floss:')) onSelect({ kind: 'floss', id: sampleFloss.id })
+            else onSelect({ kind: 'food', id: value })
+          }} />
           <label>Khối lượng phần ăn
             <span className="amount-field"><input type="number" inputMode="decimal" min=".01" max="100000" step="any" value={grams} onChange={event => setGrams(event.target.value)} placeholder="100" /><span aria-hidden>g</span></span>
           </label>
@@ -211,12 +221,13 @@ function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipe
             {recipe && <Button variant="quiet" className="note-action" onClick={goRecipes}>Mở công thức <ChevronRight size={15} /></Button>}
           </div>
         </div>
-        {!portion && <p className="validation" role="status">Nhập khối lượng lớn hơn 0 g và không quá 100.000 g.</p>}
+        {!validAmount && <p className="validation" role="status">Nhập khối lượng lớn hơn 0 g và không quá 100.000 g.</p>}
+        {validAmount && !per100 && <p className="catalog-muted" role="status">Chưa có dữ liệu cho toàn bộ nguyên liệu của mục này.</p>}
       </Card>
       <Card className="card-inner chart-card" id="composition-panel" tabIndex={-1} aria-label="Thành phần khẩu phần">
         <div className="panel-head"><div><p className="eyebrow">Thành phần khẩu phần</p><h2>Đạm, carb và chất béo</h2></div><span className="panel-icon"><FlaskConical size={21} /></span></div>
         <Composition values={portion} />
-        <p className="chart-foot">Tỷ trọng theo gram của ba nhóm chất trong phần ăn. Chất xơ được hiển thị riêng và đã nằm trong tổng carbohydrate.</p>
+        <p className="chart-foot">Tỷ trọng theo gram của ba nhóm chất trong phần ăn. Chất xơ đã nằm trong tổng carbohydrate. Dấu — chỉ giá trị chưa có dữ liệu.</p>
       </Card>
     </RevealRow>
     <RevealRow>
@@ -257,13 +268,13 @@ function LogPortion({ name, grams, onSave, onClose }: { name: string; grams: num
   </Dialog>
 }
 
-function Metric({ label, value, unit, lead, color, icon, caption, onOpen }: { label: string; value?: number; unit: string; lead?: boolean; color?: string; icon?: React.ReactNode; caption: string; onOpen: () => void }) {
+function Metric({ label, value, unit, lead, color, icon, caption, onOpen }: { label: string; value?: NutrientAmount; unit: string; lead?: boolean; color?: string; icon?: React.ReactNode; caption: string; onOpen: () => void }) {
   return <Card className={'metric ' + (lead ? 'metric-lead' : '')}>
     <div className="metric-top">
       <span className="metric-label">{icon ?? <span className="macro-dot" style={{ background: color }} />}{label}</span>
       <Button variant="icon" className="card-expand" onClick={onOpen} aria-label={'Chi tiết ' + label.toLowerCase()}><ArrowUpRight size={14} /></Button>
     </div>
-    <strong>{value === undefined ? '—' : <Count value={value} format={format} />} <small>{unit}</small></strong>
+    <strong>{value == null ? '—' : <Count value={value} format={format} />} <small>{unit}</small></strong>
     <small className="metric-caption" title={caption}>{caption}</small>
   </Card>
 }
@@ -271,11 +282,12 @@ function Metric({ label, value, unit, lead, color, icon, caption, onOpen }: { la
 function Composition({ values }: { values: Nutrients | null }) {
   const [active, setActive] = useState<(typeof macros)[number]['key']>()
   const reduced = useReducedMotion()
-  const total = values ? values.protein + values.carbs + values.fat : 0
+  const total = values && values.protein !== null && values.carbs !== null && values.fat !== null
+    ? values.protein + values.carbs + values.fat : null
   let offset = 0
   const segments = macros.map(macro => {
-    const value = values?.[macro.key] ?? 0
-    const proportion = total ? value / total * 100 : 0
+    const value = values?.[macro.key] ?? null
+    const proportion = total && value !== null ? value / total * 100 : 0
     const start = offset
     offset += proportion
     return { ...macro, value, proportion, start }
@@ -293,36 +305,77 @@ function Composition({ values }: { values: Nutrients | null }) {
             opacity: !active || active === segment.key ? 1 : .23 }} transition={{ duration: reduced ? 0 : .43, ease }}
           onPointerEnter={() => setActive(segment.key)} onPointerLeave={() => setActive(undefined)} />)}
       </svg>
-      <div className="donut-label"><strong>{values ? format(focus ? focus.value : total) : '—'} <small>g</small></strong><span>{focus?.label ?? 'Tổng ba nhóm chất'}</span></div>
+      <div className="donut-label"><strong>{formatNutrient(focus ? focus.value : total)} <small>g</small></strong><span>{focus?.label ?? (total === null ? 'Chưa đủ dữ liệu' : 'Tổng ba nhóm chất')}</span></div>
     </div>
     <div className="macro-list" aria-label="Chi tiết các chất dinh dưỡng">
       {segments.map(segment => <motion.button key={segment.key} type="button" className="macro-row" aria-pressed={active === segment.key} onClick={() => setActive(active === segment.key ? undefined : segment.key)}
         whileTap={reduced ? undefined : { scale: .96 }} transition={spring}
         onPointerEnter={event => { if (event.pointerType === 'mouse') setActive(segment.key) }} onPointerLeave={() => setActive(undefined)}
         onFocus={() => setActive(segment.key)} onBlur={() => setActive(undefined)}>
-        <span className="macro-dot" style={{ background: segment.color }} /><span>{segment.label}</span><strong>{values ? format(segment.value) : '—'} g</strong>
+        <span className="macro-dot" style={{ background: segment.color }} /><span>{segment.label}</span><strong>{formatNutrient(segment.value)} g</strong>
       </motion.button>)}
-      <div className="fiber-row"><span>Chất xơ</span><strong>{values ? format(values.fiber) : '—'} g</strong></div>
+      <div className="fiber-row"><span>Chất xơ</span><strong>{formatNutrient(values?.fiber)} g</strong></div>
     </div>
   </div>
 }
 
-function Foods({ onUse }: { onUse: (food: Food) => void }) {
+const foodsPerPage = 24
+
+function Foods({ onUse, catalog, loading }: { onUse: (food: Food) => void; catalog: Catalog; loading: boolean }) {
   const [query, setQuery] = useState('')
-  const visible = foods.filter(food => normalize(food.vi + ' ' + food.name + ' ' + food.basis).includes(normalize(query.trim())))
+  const [source, setSource] = useState<FoodSource | 'all'>('all')
+  const [requestedPage, setPage] = useState(0)
+  const deferred = useDeferredValue(query)
+  const results = useMemo(() => {
+    const matches = catalog.search(deferred)
+    return source === 'all' ? matches : matches.filter(food => food.source === source)
+  }, [catalog, deferred, source])
+  const pages = Math.max(1, Math.ceil(results.length / foodsPerPage))
+  const page = Math.min(requestedPage, pages - 1)
+  const offset = page * foodsPerPage
+  const visible = results.slice(offset, offset + foodsPerPage)
+  const heading = useRef<HTMLHeadingElement>(null)
+  function turnPage(next: number) {
+    setPage(next)
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView({ block: 'nearest' })
+  }
+
   return <>
     <Heading label="Dữ liệu USDA" title="Tra cứu" accent="thực phẩm." description="Chọn đúng loại và tình trạng chế biến. Các số dưới đây tính trên 100 g phần ăn được." />
-    <Card className="card-inner foods-card">
-      <div className="foods-header"><h2>{visible.length} thực phẩm</h2><label className="search-field"><Search size={17} /><input type="search" aria-label="Lọc thực phẩm" value={query} onChange={event => setQuery(event.target.value)} placeholder="Ví dụ: ức gà, cơm, đậu phụ" /></label></div>
+    <Card className="card-inner foods-card" aria-busy={loading || query !== deferred}>
+      <div className="foods-header">
+        <div>
+          <h2 ref={heading} tabIndex={-1}>{format(results.length)} kết quả</h2>
+          <p className="catalog-muted">{loading ? 'Đang tải toàn bộ kho USDA…' : `${format(catalog.foods.length)} hồ sơ trong kho · Dấu — chỉ trường thiếu dữ liệu.`}</p>
+        </div>
+        <div className="catalog-filters">
+          <label className="search-field"><Search size={17} /><input type="search" aria-label="Lọc thực phẩm" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder="Ví dụ: phở, đậu phụ, salmon" /></label>
+          <label><span className="sr-only">Bộ dữ liệu</span>
+            <select value={source} onChange={event => { setSource(event.target.value as FoodSource | 'all'); setPage(0) }}>
+              <option value="all">Tất cả nguồn</option>
+              {Object.entries(foodSources).map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>
       {visible.length ? <div className="table-wrap"><table>
         <thead><tr><th scope="col">Thực phẩm</th><th scope="col">kcal</th><th scope="col">Đạm (g)</th><th scope="col">Carb (g)</th><th scope="col">Béo (g)</th><th scope="col">Xơ (g)</th><th scope="col">Nguồn</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>{visible.map(food => <tr key={food.id}>
-          <th scope="row"><strong>{food.vi}</strong><small>{food.basis}</small></th>
-          {(['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const).map(key => <td key={key}>{format(food.nutrients[key])}</td>)}
-          <td><a className="inline-link" href={fdcFoodUrl(food.fdcId)} target="_blank" rel="noopener noreferrer" aria-label={'USDA, ' + food.vi}>USDA <ArrowUpRight size={13} /></a></td>
+          <th scope="row"><strong>{food.vi}</strong>{food.vi !== food.name && <small>{food.basis}</small>}</th>
+          {nutrientKeys.map(key => <td key={key}>{formatNutrient(food.nutrients[key])}</td>)}
+          <td><a className="inline-link food-record-link" href={fdcFoodUrl(food.fdcId)} target="_blank" rel="noopener noreferrer" aria-label={`Hồ sơ USDA #${food.fdcId}: ${food.vi}`}>{food.source ? foodSources[food.source] : 'USDA'} <ArrowUpRight size={13} /></a></td>
           <td><Button variant="quiet" onClick={() => onUse(food)} aria-label={'Tính khẩu phần ' + food.vi}>Tính <ChevronRight size={14} /></Button></td>
         </tr>)}</tbody>
-      </table></div> : <Empty title="Chưa tìm thấy thực phẩm" detail="Thử tên ngắn hơn hoặc gõ không dấu." />}
+      </table></div> : <Empty title={loading ? 'Đang tải danh mục' : 'Chưa tìm thấy thực phẩm'} detail={loading ? 'Kho đầy đủ sẽ xuất hiện sau khi tải xong.' : 'Thử tên tiếng Anh hoặc tên nguyên liệu. Với món tự nấu, có thể lưu công thức riêng.'} />}
+      {pages > 1 && <nav className="catalog-pages" aria-label="Phân trang thực phẩm">
+        <span>Hiện {format(offset + 1)}–{format(offset + visible.length)} / {format(results.length)}</span>
+        <div>
+          <Button variant="quiet" disabled={page === 0} onClick={() => turnPage(page - 1)} aria-label="Trang trước"><ChevronLeft size={17} /></Button>
+          <span>Trang {format(page + 1)} / {format(pages)}</span>
+          <Button variant="quiet" disabled={page + 1 >= pages} onClick={() => turnPage(page + 1)} aria-label="Trang sau"><ChevronRight size={17} /></Button>
+        </div>
+      </nav>}
     </Card>
   </>
 }
@@ -353,19 +406,21 @@ function Guide() {
   </>
 }
 
-function QuickSearch({ recipes, onClose, onFood, onRecipe, onFloss }: {
-  recipes: Recipe[]; onClose: () => void; onFood: (food: Food) => void; onRecipe: (recipe: Recipe) => void; onFloss: () => void
+function QuickSearch({ recipes, catalog, loading, onClose, onFood, onRecipe, onFloss }: {
+  recipes: Recipe[]; catalog: Catalog; loading: boolean; onClose: () => void; onFood: (food: Food) => void; onRecipe: (recipe: Recipe) => void; onFloss: () => void
 }) {
   const [query, setQuery] = useState('')
   const term = normalize(query.trim())
+  const foods = useMemo(() => catalog.search(query), [catalog, query])
   const results = [
     ...(normalize(sampleFloss.name).includes(term) ? [{ id: 'floss', name: sampleFloss.name, note: 'Công thức minh họa', action: onFloss }] : []),
     ...recipes.filter(recipe => normalize(recipe.name).includes(term)).map(recipe => ({ id: 'recipe:' + recipe.id, name: recipe.name, note: 'Công thức của tôi', action: () => onRecipe(recipe) })),
-    ...foods.filter(food => normalize(food.vi + ' ' + food.name).includes(term)).map(food => ({ id: food.id, name: food.vi, note: food.basis, action: () => onFood(food) })),
-  ]
+    ...foods.slice(0, 12).map(food => ({ id: food.id, name: food.vi, note: food.basis, action: () => onFood(food) })),
+  ].slice(0, 14)
   return <Dialog title="Tìm thực phẩm hoặc công thức" onClose={onClose}>
     <form onSubmit={event => { event.preventDefault(); results[0]?.action() }}>
-      <label className="search-field"><Search size={18} /><input type="search" autoFocus aria-label="Tra cứu nhanh" placeholder="Ví dụ: ruốc ức gà" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label className="search-field"><Search size={18} /><input type="search" autoFocus aria-label="Tra cứu nhanh" placeholder="Ví dụ: ruốc ức gà, phở, salmon" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      {loading && <p className="catalog-muted" role="status">Đang tải toàn bộ kho USDA…</p>}
       <div className="quick-results">{results.length ? results.map(result => <Button key={result.id} variant="quiet" onClick={result.action}>
         <span><strong>{result.name}</strong><small>{result.note}</small></span><ChevronRight size={17} />
       </Button>) : <Empty title="Không có kết quả" />}</div>

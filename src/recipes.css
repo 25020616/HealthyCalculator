@@ -10,6 +10,7 @@
   min-width: 0;
   padding: clamp(15px, 2vw, 19px);
 }
+.recipe-layout > .recipe-panel:has(.food-picker[data-open]) { position: relative; z-index: 5; }
 .recipe-panel-head {
   display: flex;
   align-items: start;
@@ -39,7 +40,7 @@
   font-size: .79rem;
   font-weight: 720;
 }
-.recipe-field :is(input, select) {
+.recipe-field input {
   width: 100%;
   min-width: 0;
   min-height: 43px;
@@ -54,19 +55,11 @@
   line-height: 1.4;
   outline: none;
 }
-.recipe-field :is(input, select):focus-visible {
+.recipe-field input:focus-visible {
   outline: 2px solid var(--accent, #b5caff);
   outline-offset: 1px;
 }
 .recipe-field input::placeholder { color: var(--muted, #a7b4ce); opacity: .82; }
-.recipe-field select {
-  padding-right: 28px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23a7b4ce' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.45' d='m1 1 5 5 5-5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-size: 11px 8px;
-  background-position: right 10px center;
-}
-.recipe-field select option { color: var(--ink); background: var(--surface); }
 .recipe-input-unit {
   position: relative;
   display: block;
@@ -210,6 +203,7 @@
 .recipe-nutrients > div:first-child dd { font-size: 1.65rem; }
 .recipe-nutrients dd small { font-size: .72em; color: var(--muted, #a7b4ce); }
 .recipe-nutrients > div:first-child :is(dt, dd small) { color: #223557; }
+.recipe-unknown-note { margin-top: 9px; }
 .recipe-example-note {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

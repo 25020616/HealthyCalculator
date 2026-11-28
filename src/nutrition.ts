@@ -1,11 +1,17 @@
-/** USDA FoodData Central, Standard Reference Legacy, final release April 2018. */
+import { format } from './model'
+
+export const nutrientKeys = ['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const
+export type NutrientAmount = number | null
 export type Nutrients = {
-  kcal: number
-  protein: number
-  carbs: number
-  fat: number
-  fiber: number
+  [Key in (typeof nutrientKeys)[number]]: NutrientAmount
 }
+
+export const foodSources = {
+  sr: 'SR Legacy',
+  survey: 'FNDDS',
+  foundation: 'Foundation Foods',
+}
+export type FoodSource = keyof typeof foodSources
 
 export type Food = {
   id: string
@@ -14,11 +20,14 @@ export type Food = {
   basis: string
   nutrients: Nutrients
   fdcId: number
+  source?: FoodSource
 }
 
 type Ingredient = { foodId: string; grams: number }
 
-export const emptyNutrients: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
+const emptyNutrients: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
+const unknownNutrients: Nutrients = { kcal: null, protein: null, carbs: null, fat: null, fiber: null }
+export const formatNutrient = (amount: NutrientAmount | undefined) => amount == null ? '—' : format(amount)
 
 // Fields from food_nutrient.csv: energy (1008), protein (1003),
 // carbohydrate by difference (1005), total lipid (1004), dietary fiber (1079).
@@ -26,7 +35,7 @@ function entry(
   id: string, name: string, vi: string, basis: string, fdcId: number,
   kcal: number, protein: number, carbs: number, fat: number, fiber: number,
 ): Food {
-  return { id, name, vi, basis, fdcId, nutrients: { kcal, protein, carbs, fat, fiber } }
+  return { id, name, vi, basis, fdcId, source: 'sr', nutrients: { kcal, protein, carbs, fat, fiber } }
 }
 
 export const foods: Food[] = [
@@ -63,14 +72,14 @@ export function fdcFoodUrl(fdcId: number) {
 
 export const sources = [
   {
-    name: 'USDA FoodData Central · SR Legacy',
+    name: 'USDA FoodData Central · Kho thực phẩm',
     url: 'https://fdc.nal.usda.gov/download-datasets/',
-    description: 'Dữ liệu thành phần thực phẩm theo 100 g phần ăn được, bản cuối tháng 4/2018. Mỗi món có liên kết tới hồ sơ dữ liệu USDA (JSON) tương ứng.',
+    description: 'HealthyCalculator dùng các bộ SR Legacy, Foundation Foods và FNDDS. Mỗi dòng có liên kết đến hồ sơ USDA tương ứng.',
   },
   {
     name: 'USDA FoodData Central · Tài liệu dữ liệu',
     url: 'https://fdc.nal.usda.gov/data-documentation/',
-    description: 'Giải thích phạm vi của dữ liệu SR Legacy, gồm kết quả phân tích, phép tính và tài liệu khoa học.',
+    description: 'Mô tả phương pháp và phạm vi từng bộ, từ dữ liệu phân tích thực phẩm đến món ăn ghi nhận trong khảo sát tại Mỹ.',
   },
   {
     name: 'American Journal of Clinical Nutrition · USDA FoodData Central',
@@ -86,44 +95,45 @@ export const sources = [
 
 /** Scale per-100 g data to the specified edible weight. */
 export function scaleNutrients(nutrients: Nutrients, grams: number): Nutrients {
-  if (!Number.isFinite(grams) || grams < 0) return { ...emptyNutrients }
+  if (!Number.isFinite(grams) || grams < 0) return { ...unknownNutrients }
   return multiplyNutrients(nutrients, grams / 100)
 }
 
 function multiplyNutrients(nutrients: Nutrients, factor: number): Nutrients {
-  return {
-    kcal: nutrients.kcal * factor,
-    protein: nutrients.protein * factor,
-    carbs: nutrients.carbs * factor,
-    fat: nutrients.fat * factor,
-    fiber: nutrients.fiber * factor,
+  const scaled = { ...unknownNutrients }
+  for (const key of nutrientKeys) {
+    const value = nutrients[key]
+    const amount = value === null ? NaN : value * factor
+    if (Number.isFinite(amount)) scaled[key] = amount
   }
+  return scaled
 }
 
 export function sumNutrients(items: readonly Nutrients[]): Nutrients {
   return items.reduce((total, row) => {
-    total.kcal += row.kcal
-    total.protein += row.protein
-    total.carbs += row.carbs
-    total.fat += row.fat
-    total.fiber += row.fiber
+    for (const key of nutrientKeys) {
+      const addend = row[key]
+      const value = total[key]
+      total[key] = value !== null && addend !== null ? value + addend : null
+    }
     return total
   }, { ...emptyNutrients })
 }
 
 /** Estimate a recipe by dividing the nutrient sum by its measured finished weight. */
+const starterById = new Map(foods.map(food => [food.id, food]))
+
 export function recipePer100g(
   ingredients: readonly Ingredient[],
   yieldGrams: number,
-  foodList: readonly Food[] = foods,
+  foodList: ReadonlyMap<string, Food> = starterById,
 ): Nutrients | null {
   if (!Number.isFinite(yieldGrams) || yieldGrams <= 0 || !ingredients.length) return null
   const portions: Nutrients[] = []
   for (const { foodId, grams } of ingredients) {
-    const food = foodList.find(item => item.id === foodId)
+    const food = foodList.get(foodId)
     if (!food || !Number.isFinite(grams) || grams <= 0) return null
     portions.push(scaleNutrients(food.nutrients, grams))
   }
-  const estimate = multiplyNutrients(sumNutrients(portions), 100 / yieldGrams)
-  return Object.values(estimate).every(Number.isFinite) ? estimate : null
+  return multiplyNutrients(sumNutrients(portions), 100 / yieldGrams)
 }

@@ -1,0 +1,41 @@
+.catalog-alert,
+.catalog-filters,
+.catalog-pages,
+.catalog-pages > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.catalog-alert {
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.catalog-alert > p,
+.catalog-muted,
+.catalog-pages {
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.catalog-muted { margin-top: 5px; }
+.catalog-filters { flex-wrap: wrap; justify-content: flex-end; }
+.catalog-filters > .search-field { width: clamp(17rem, 24vw, 25rem); }
+.foods-card table th[scope="row"] { min-width: 200px; overflow-wrap: anywhere; }
+.food-record-link { width: auto; white-space: nowrap; }
+.food-record-link svg { flex: none; }
+.catalog-pages { justify-content: space-between; flex-wrap: wrap; margin-top: 10px; }
+.catalog-pages .button { min-width: 34px; min-height: 34px; padding: 0 6px; }
+.foods-header h2 { scroll-margin-top: 155px; }
+.portion-card:has(.food-picker[data-open]) { position: relative; z-index: 5; }
+
+@media (max-width: 720px) {
+  .catalog-filters { width: 100%; justify-content: flex-start; }
+  .catalog-filters > .search-field { width: 100%; }
+  .catalog-alert { flex-wrap: wrap; }
+}
