@@ -1,0 +1,7 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "backups", "fieldPath": "current", "indexes": [] },
+    { "collectionGroup": "backups", "fieldPath": "previous", "indexes": [] }
+  ]
+}

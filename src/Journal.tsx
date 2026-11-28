@@ -1,8 +1,8 @@
 import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { CalendarDays, ChartNoAxesCombined, History, List, Trash2, Undo2 } from 'lucide-react'
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
+import { useI18n } from './i18n'
 import { buildJournalSeries, type JournalEntry } from './journal-model'
-import { format } from './model'
 import { Button, Card, Empty, ease, spring } from './ui'
 import './journal.css'
 
@@ -14,9 +14,9 @@ type JournalProps = {
 
 const ranges = [7, 30, 90] as const
 type Range = (typeof ranges)[number]
-const dayLabel = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' })
-const fullLabel = new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'long', year: 'numeric' })
-const dateText = (key: string) => key.split('-').reverse().join('/')
+const dayOptions = { day: '2-digit', month: '2-digit' } as const
+const fullOptions = { day: 'numeric', month: 'long', year: 'numeric' } as const
+const entryOptions = { ...dayOptions, year: 'numeric' } as const
 const plotWidth = 714
 const plotHeight = 195
 const chartTop = 8
@@ -34,6 +34,7 @@ function smoothLine(points: Point[]) {
 }
 
 function JournalChart({ entries }: { entries: readonly JournalEntry[] }) {
+  const { t, formatNumber, formatDate } = useI18n()
   const [range, setRange] = useState<Range>(7)
   const [hoveredRange, setHoveredRange] = useState<Range>()
   const [active, setActive] = useState<number>()
@@ -90,33 +91,33 @@ function JournalChart({ entries }: { entries: readonly JournalEntry[] }) {
   return <Card className="journal-panel journal-chart-panel card-inner">
     <div className="journal-head">
       <div>
-        <p className="eyebrow">Lịch sử</p>
-        <h2>Số phần ăn đã lưu</h2>
+        <p className="eyebrow">{t('Lịch sử')}</p>
+        <h2>{t('Số phần ăn đã lưu')}</h2>
       </div>
       <LayoutGroup id={uid + '-range'}>
-        <div className="journal-ranges" role="group" aria-label="Khoảng thời gian" onPointerLeave={() => setHoveredRange(undefined)}>
+        <div className="journal-ranges" role="group" aria-label={t('Khoảng thời gian')} onPointerLeave={() => setHoveredRange(undefined)}>
           {ranges.map(days => <Button key={days} variant="quiet" aria-pressed={range === days}
             onPointerEnter={event => { if (event.pointerType !== 'touch') setHoveredRange(days) }}
             onFocus={() => setHoveredRange(days)} onBlur={() => setHoveredRange(undefined)}
             onClick={() => { setRange(days); setActive(undefined) }}>
             {range === days && <motion.span aria-hidden className="journal-range-pill" layoutId="range-active" transition={reduce ? { duration: 0 } : spring} />}
             {hoveredRange === days && range !== days && <motion.span aria-hidden className="journal-range-ghost" layoutId="range-hover" transition={reduce ? { duration: 0 } : spring} />}
-            <span className="journal-range-label">{days} ngày</span>
+            <span className="journal-range-label">{t('{days} ngày', { days })}</span>
           </Button>)}
         </div>
       </LayoutGroup>
     </div>
     <div className="journal-overall" aria-live="polite">
-      <strong>{format(total)}</strong> <span>phần ăn / {range} ngày</span>
+      <strong>{formatNumber(total)}</strong> <span>{t('phần ăn / {days} ngày', { days: range })}</span>
     </div>
-    <p className="journal-caption">Mỗi lần lưu được tính là một mục. Ngày chưa ghi có giá trị 0.</p>
+    <p className="journal-caption">{t('Mỗi lần lưu được tính là một mục. Ngày chưa ghi có giá trị 0.')}</p>
     <div className="journal-chart">
       <div className="journal-y-axis" aria-hidden="true">
-        {ticks.map(tick => <span key={tick} style={{ top: (y(tick) / plotHeight * 100) + '%' }}>{tick}</span>)}
+        {ticks.map(tick => <span key={tick} style={{ top: (y(tick) / plotHeight * 100) + '%' }}>{formatNumber(tick)}</span>)}
       </div>
       <div className="journal-chart-main">
         <div className="journal-plot" role="group" tabIndex={0}
-          aria-label={'Biểu đồ ' + range + ' ngày. Dùng phím mũi tên để xem số phần ăn từng ngày.'}
+          aria-label={t('Biểu đồ {days} ngày. Dùng phím mũi tên để xem số phần ăn từng ngày.', { days: range })}
           onPointerMove={event => { if (event.pointerType !== 'touch') pointAt(event) }}
           onPointerDown={pointAt}
           onPointerLeave={event => { if (event.pointerType !== 'touch') setActive(undefined) }}
@@ -150,25 +151,25 @@ function JournalChart({ entries }: { entries: readonly JournalEntry[] }) {
                 animate={{ cx: marker.x, cy: marker.y }} transition={indicator} vectorEffect="non-scaling-stroke" />
             </>}
           </svg>
-          {total === 0 && <div className="journal-plot-empty"><ChartNoAxesCombined size={19} aria-hidden /><span>Chưa có bản ghi trong khoảng này</span></div>}
+          {total === 0 && <div className="journal-plot-empty"><ChartNoAxesCombined size={19} aria-hidden /><span>{t('Chưa có bản ghi trong khoảng này')}</span></div>}
           {marker && focused && <motion.div className="journal-tooltip" role="status"
             initial={false} animate={{ left: Math.min(84, Math.max(16, marker.x / plotWidth * 100)) + '%' }}
             transition={indicator}>
-            <span>{fullLabel.format(focused.date)}</span>
-            <strong>{format(focused.count)} phần ăn đã lưu</strong>
+            <span>{formatDate(focused.date, fullOptions)}</span>
+            <strong>{t('Phần ăn đã lưu: {count}', { count: focused.count })}</strong>
           </motion.div>}
         </div>
         <div className="journal-x-axis" aria-hidden="true">{labelPositions.map(index =>
-          <span key={series[index].key} style={{ left: (points[index].x / plotWidth * 100) + '%' }}>{dayLabel.format(series[index].date)}</span>)}</div>
+          <span key={series[index].key} style={{ left: (points[index].x / plotWidth * 100) + '%' }}>{formatDate(series[index].date, dayOptions)}</span>)}</div>
       </div>
     </div>
     <details className="journal-chart-data">
-      <summary><List size={15} aria-hidden /> Xem số liệu từng ngày</summary>
-      <div className="journal-data-scroll" tabIndex={0} role="region" aria-label="Số liệu nhật ký theo ngày">
+      <summary><List size={15} aria-hidden /> {t('Xem số liệu từng ngày')}</summary>
+      <div className="journal-data-scroll" tabIndex={0} role="region" aria-label={t('Số liệu nhật ký theo ngày')}>
         <table>
-          <thead><tr><th scope="col">Ngày</th><th scope="col">Phần ăn đã lưu</th></tr></thead>
+          <thead><tr><th scope="col">{t('Ngày')}</th><th scope="col">{t('Phần ăn đã lưu')}</th></tr></thead>
           <tbody>{[...series].reverse().map(({ key, date, count }) => <tr key={key}>
-            <td><time dateTime={key}>{fullLabel.format(date)}</time></td><td>{format(count)}</td>
+            <td><time dateTime={key}>{formatDate(date, fullOptions)}</time></td><td>{formatNumber(count)}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -177,6 +178,7 @@ function JournalChart({ entries }: { entries: readonly JournalEntry[] }) {
 }
 
 export function Journal({ entries, remove, restore }: JournalProps) {
+  const { t, formatNumber, formatDate } = useI18n()
   const [undo, setUndo] = useState<JournalEntry>()
   const [visible, setVisible] = useState(8)
   const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date))
@@ -185,25 +187,28 @@ export function Journal({ entries, remove, restore }: JournalProps) {
     <JournalChart entries={entries} />
     <Card className="journal-panel journal-log card-inner">
       <div className="journal-head">
-        <div><p className="eyebrow">Nhật ký</p><h2>Các phần ăn đã lưu</h2></div>
+        <div><p className="eyebrow">{t('Nhật ký')}</p><h2>{t('Các phần ăn đã lưu')}</h2></div>
         <span className="panel-icon"><History size={19} aria-hidden /></span>
       </div>
-      {sorted.length === 0 ? <Empty title="Nhật ký còn trống" detail="Chọn món ở Chỉnh khẩu phần rồi thêm vào nhật ký." /> :
+      {sorted.length === 0 ? <Empty title={t('Nhật ký còn trống')} detail={t('Chọn món trong máy tính khẩu phần rồi thêm vào nhật ký.')} /> :
         <ul className="journal-log-list">
-          {sorted.slice(0, visible).map(entry => <li key={entry.id}>
-            <span className="journal-log-icon"><CalendarDays size={16} aria-hidden /></span>
-            <div className="journal-log-name">
-              <strong>{entry.label}</strong>
-              <span>{format(entry.grams)} g <span aria-hidden>·</span> <time dateTime={entry.date}>{dateText(entry.date)}</time></span>
-            </div>
-            <Button variant="icon" aria-label={'Xóa ' + entry.label + ' ngày ' + dateText(entry.date)}
-              onClick={() => { remove(entry.id); setUndo(entry) }}><Trash2 size={15} aria-hidden /></Button>
-          </li>)}
+          {sorted.slice(0, visible).map(entry => {
+            const date = formatDate(new Date(entry.date + 'T12:00:00'), entryOptions)
+            return <li key={entry.id}>
+              <span className="journal-log-icon"><CalendarDays size={16} aria-hidden /></span>
+              <div className="journal-log-name">
+                <strong>{entry.label}</strong>
+                <span>{formatNumber(entry.grams)} g <span aria-hidden>·</span> <time dateTime={entry.date}>{date}</time></span>
+              </div>
+              <Button variant="icon" aria-label={t('Xóa {name} ngày {date}', { name: entry.label, date })}
+                onClick={() => { remove(entry.id); setUndo(entry) }}><Trash2 size={15} aria-hidden /></Button>
+            </li>
+          })}
         </ul>}
-      {sorted.length > visible && <Button className="journal-more" onClick={() => setVisible(count => count + 8)}>Hiện thêm bản ghi</Button>}
+      {sorted.length > visible && <Button className="journal-more" onClick={() => setVisible(count => count + 8)}>{t('Hiện thêm bản ghi')}</Button>}
       {undo && <div className="journal-undo">
-        <span role="status">Đã xóa “{undo.label}”.</span>
-        {restore && <Button variant="quiet" onClick={() => { restore(undo); setUndo(undefined) }}><Undo2 size={15} aria-hidden /> Hoàn tác</Button>}
+        <span role="status">{t('Đã xóa “{name}”.', { name: undo.label })}</span>
+        {restore && <Button variant="quiet" onClick={() => { restore(undo); setUndo(undefined) }}><Undo2 size={15} aria-hidden /> {t('Hoàn tác')}</Button>}
       </div>}
     </Card>
   </div>

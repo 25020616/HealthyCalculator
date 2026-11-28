@@ -20,7 +20,7 @@ function parseDate(value: string) {
   if (Number(year) > 0 && localDateKey(date) === value) return date
 }
 
-function isJournalEntry(value: unknown): value is JournalEntry {
+export function isJournalEntry(value: unknown): value is JournalEntry {
   if (typeof value !== 'object' || value === null) return false
   const entry = value as Partial<JournalEntry>
   return typeof entry.id === 'string' && Boolean(entry.id) &&
@@ -100,5 +100,9 @@ export function useJournal() {
     update(previous => previous.some(item => item.id === entry.id) ? previous : [entry, ...previous])
   }
 
-  return { entries, add, remove, restore, storageIssue }
+  function restoreMany(incoming: readonly JournalEntry[]) {
+    update(previous => [...new Map([...previous, ...incoming].map(entry => [entry.id, entry])).values()])
+  }
+
+  return { entries, add, remove, restore, restoreMany, storageIssue }
 }

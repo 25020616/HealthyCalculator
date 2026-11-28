@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/backups/meals {
+      function ownsBackup() {
+        return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true;
+      }
+      function validBackup() {
+        let next = request.resource.data;
+        return next.keys().hasOnly(['revision', 'savedAt', 'current', 'previous'])
+          && next.revision is int && next.revision >= 1
+          && next.savedAt is int && next.savedAt > 0
+          && next.current is string && next.current.size() <= 400000
+          && (next.previous == null || (next.previous is string && next.previous.size() <= 400000));
+      }
+      allow get: if ownsBackup();
+      allow create: if ownsBackup() && validBackup()
+        && request.resource.data.revision == 1 && request.resource.data.previous == null;
+      allow update: if ownsBackup() && validBackup()
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.previous == resource.data.current;
+    }
+  }
+}

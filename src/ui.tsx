@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type MouseEvent } f
 import { createPortal } from 'react-dom'
 import { animate, motion, LayoutGroup, useReducedMotion, type HTMLMotionProps, type Variants } from 'motion/react'
 import { X } from 'lucide-react'
+import { useI18n } from './i18n'
 
 export const ease = [0.22, 1, 0.36, 1] as const
 export const spring = { type: 'spring', stiffness: 460, damping: 32, mass: .85 } as const
@@ -60,10 +61,11 @@ export function Tabs<T extends string>({ view, links, onNavigate }: {
   links: readonly { id: T; label: string; icon: ReactNode }[]
   onNavigate: (event: MouseEvent<HTMLAnchorElement>, id: T) => void
 }) {
+  const { t } = useI18n()
   const reduced = useReducedMotion()
   const id = useId()
   const [hovered, setHovered] = useState<T>()
-  return <LayoutGroup id={id}><nav aria-label="Điều hướng chính" className="main-nav" onPointerLeave={() => setHovered(undefined)}>
+  return <LayoutGroup id={id}><nav aria-label={t('Điều hướng chính')} className="main-nav" onPointerLeave={() => setHovered(undefined)}>
     {links.map(link => <motion.a key={link.id} href={'#/' + link.id} aria-current={view === link.id ? 'page' : undefined}
       onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(link.id) }}
       onFocus={() => setHovered(link.id)} onBlur={() => setHovered(undefined)}
@@ -75,6 +77,7 @@ export function Tabs<T extends string>({ view, links, onNavigate }: {
   </nav></LayoutGroup>
 }
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useI18n()
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const reduced = useReducedMotion()
@@ -94,7 +97,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
     <motion.div className="dialog-surface" initial={reduced ? false : { opacity: 0, y: 8, scale: .98, filter: 'blur(6px)' }}
       animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }} transition={reduced ? { duration: 0 } : { ease, duration: .23 }}>
-      <div className="dialog-header"><h2 id={id}>{title}</h2><Button variant="icon" onClick={onClose} aria-label="Đóng hộp thoại"><X size={18} /></Button></div>
+      <div className="dialog-header"><h2 id={id}>{title}</h2><Button variant="icon" onClick={onClose} aria-label={t('Đóng hộp thoại')}><X size={18} /></Button></div>
       {children}
     </motion.div>
   </dialog>, document.body)

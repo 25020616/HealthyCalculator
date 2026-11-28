@@ -14,7 +14,7 @@ const recipeKey = 'healthy-calculator.recipes.v1'
 const positiveNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
 
-function isRecipe(value: unknown): value is Recipe {
+export function isRecipe(value: unknown): value is Recipe {
   if (typeof value !== 'object' || value === null) return false
   const recipe = value as Partial<Recipe>
   return typeof recipe.id === 'string' &&

@@ -19,3 +19,13 @@ Mẫu ruốc ức gà gồm 300 g ức gà đã nướng cho 100 g thành phẩm
 ## Nhật ký
 
 Chọn món và khối lượng, sau đó bấm **Lưu khẩu phần** và chọn ngày. Biểu đồ trang **Tổng quan** đếm số mục đã lưu từng ngày trong 7, 30 hoặc 90 ngày. Năng lượng và thành phần dinh dưỡng hiển thị khi tính từng khẩu phần.
+
+**Khẩu phần ăn hằng ngày bạn chọn** là danh sách riêng theo ngày và bữa. Danh sách nhận thực phẩm và công thức tự lưu. Số gram có thể để trống.
+
+## Ngôn ngữ và lưu trữ
+
+Giao diện hỗ trợ tiếng Việt, Anh, Nhật và Hàn. Tên gốc trong dữ liệu USDA và nội dung người dùng nhập được giữ nguyên, với nhãn đã dịch cho thực phẩm phổ biến.
+
+Trang **Dữ liệu của tôi** xuất hoặc nhập khẩu phần, công thức và nhật ký từ tệp JSON. Nhập dữ liệu gộp theo mã từng mục, dùng phiên bản trong tệp khi trùng mã. Người dùng có thể chuyển thiết bị bằng tệp mà không cần tài khoản.
+
+Đăng nhập và sao lưu qua tài khoản cần dự án Firebase. Bật **Authentication → Email/Password**, cho phép tên miền trang web trong **Authorized domains**, tạo Firestore ở chế độ production và xuất bản `firestore.rules`. Đăng ký một ứng dụng Web, chép các trường cấu hình SDK `apiKey`, `authDomain`, `projectId` và `appId` vào `public/healthy-account-config.json`, rồi xây dựng lại. Tệp này chỉ chứa cấu hình Web công khai. Firebase Admin hoặc khóa riêng không được đưa vào thư mục công khai. App hỗ trợ xuất tệp khi chưa có cấu hình. [Cấu hình Firebase Auth](https://firebase.google.com/docs/auth/web/password-auth) · [Quy tắc Firestore](https://firebase.google.com/docs/firestore/security/rules-conditions)

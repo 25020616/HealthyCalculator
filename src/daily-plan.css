@@ -1,0 +1,161 @@
+.daily-plan {
+  position: relative;
+  background: radial-gradient(ellipse at 100% 0, #536bad1b, transparent 54%), var(--surface);
+}
+
+.daily-plan:has(.food-picker[data-open]) { z-index: 5; }
+
+.daily-plan-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.daily-plan-heading p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: .84rem;
+  line-height: 1.5;
+}
+
+.daily-plan-daybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+
+.daily-plan-daybar time {
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 740;
+}
+
+.daily-plan-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.daily-plan-dates .button { min-height: 36px; }
+.daily-plan-dates .button-quiet { width: 34px; padding-inline: 0; }
+.daily-plan-dates input { min-height: 36px; width: auto; max-width: 100%; padding: 4px 8px; }
+
+.daily-plan-editor {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: clamp(12px, 2vw, 16px);
+  border: 1px solid var(--line-raised);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+
+.daily-plan-editor h3 {
+  font-size: 1rem;
+  font-weight: 760;
+  letter-spacing: -.025em;
+  width: fit-content;
+  scroll-margin-top: 140px;
+}
+
+.daily-plan-editor h3:focus { outline: none; }
+
+.daily-plan-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, .85fr) minmax(0, .85fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.daily-plan-fields > label {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+  color: var(--muted);
+  font-size: .83rem;
+  font-weight: 680;
+}
+
+.daily-plan-fields :is(input, select)[aria-invalid="true"] { border-color: #d89779; }
+.daily-plan-editor .validation { margin: 0; }
+.daily-plan-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.daily-plan-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  align-items: start;
+}
+
+.daily-plan-meal {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--panel) 64%, var(--surface));
+}
+
+.daily-plan-meal h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 11px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: .81rem;
+  font-weight: 760;
+}
+
+.daily-plan-meal h3 svg { flex: none; color: var(--accent); }
+.daily-plan-meal ul { display: grid; gap: 2px; padding: 4px; }
+
+.daily-plan-meal li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 3px 3px 7px;
+  border-radius: 8px;
+  transition: background-color .18s;
+}
+
+.daily-plan-meal li:hover, .daily-plan-meal li:focus-within { background: var(--panel); }
+.daily-plan-meal li > div:first-child { min-width: 0; }
+.daily-plan-meal li strong { display: block; overflow-wrap: anywhere; font-size: .84rem; font-weight: 680; line-height: 1.4; }
+.daily-plan-meal li small { color: var(--muted); font-size: .75rem; }
+.daily-plan-actions { flex: none; display: flex; align-items: center; }
+.daily-plan-actions .button { min-height: 34px; width: 34px; padding: 0; color: var(--muted); }
+.daily-plan-actions .button:hover { color: var(--ink); }
+.daily-plan-empty .empty { padding: 16px 8px 5px; }
+
+.daily-plan-feedback { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.daily-plan-feedback[data-visible] { margin-top: 10px; }
+.daily-plan-feedback p { color: var(--muted); font-size: .81rem; line-height: 1.4; }
+.daily-plan-feedback .button { color: var(--accent); }
+
+@media (max-width: 750px) {
+  .daily-plan-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 420px) {
+  .daily-plan-heading { grid-template-columns: auto minmax(0, 1fr); }
+  .daily-plan-add { grid-column: 2; justify-self: start; }
+  .daily-plan-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (pointer: coarse) {
+  .daily-plan-actions .button, .daily-plan-dates .button-quiet { min-height: 44px; width: 44px; }
+}

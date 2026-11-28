@@ -11,6 +11,7 @@
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.2.6",
     "@fontsource/instrument-serif": "^5.2.7",
+    "firebase": "^13.4.0",
     "lucide-react": "^0.577.0",
     "motion": "^12.38.0",
     "react": "^19.2.0",
@@ -24,5 +25,8 @@
     "tailwindcss": "^4.2.1",
     "typescript": "~5.9.3",
     "vite": "^7.2.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.13.6"
   }
 }

@@ -1,5 +1,27 @@
-.portion-card[id], .chart-card[id] {
+.portion-card[id], .chart-card[id], .daily-plan-anchor {
   scroll-margin-top: 160px;
+}
+.portion-log-button { margin-top: 12px; }
+.chrome-preferences { display: flex; align-items: center; justify-self: end; flex: none; gap: 6px; }
+.language-select { display: flex; align-items: center; gap: 5px; color: var(--accent); }
+.language-select svg { flex: none; }
+.language-select select { min-width: 88px; min-height: 36px; width: auto; padding: 4px 6px; font-size: .76rem; }
+.chrome-account { min-height: 36px; }
+.brand small { text-transform: uppercase; }
+.balance-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.balance-parts > div { padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.balance-guide .panel-head { margin: 0; }
+@media (max-width: 700px) {
+  .chrome-account > span { display: none; }
+  .chrome-account { padding: 0 7px; }
+  .language-select svg { display: none; }
+  .language-select select { min-width: 0; width: 75px; }
+}
+@media (max-width: 460px) {
+  .chrome-preferences { gap: 2px; }
+  .chrome-account { padding: 0 5px; }
+  .brand small { display: none; }
+  .balance-parts { grid-template-columns: 1fr; }
 }
 
 .journal-toast-slot {
