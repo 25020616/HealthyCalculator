@@ -5,7 +5,7 @@ import { basisTranslations } from './food-labels'
 
 export { foodBasis, foodName } from './food-labels'
 
-export const locales = ['vi', 'en', 'ja', 'ko'] as const
+export const locales = ['en', 'vi', 'ja', 'ko'] as const
 export type Locale = typeof locales[number]
 export type Translations = Record<string, readonly [english: string, japanese: string, korean: string]>
 
@@ -28,9 +28,9 @@ type I18n = {
 function storedLocale(): Locale {
   try {
     const current = localStorage.getItem(storageKey)
-    return isLocale(current) ? current : 'vi'
+    return isLocale(current) ? current : 'en'
   } catch {
-    return 'vi'
+    return 'en'
   }
 }
 
@@ -64,7 +64,7 @@ function makeI18n(locale: Locale, setLocale: (locale: Locale) => void): I18n {
   }
 }
 
-const I18nContext = createContext<I18n>(makeI18n('vi', () => {}))
+const I18nContext = createContext<I18n>(makeI18n('en', () => {}))
 export function useI18n() {
   return useContext(I18nContext)
 }

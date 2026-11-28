@@ -130,8 +130,8 @@ export function App() {
               value={locale}
               onChange={(next: Locale) => setLocale(next)}
               options={[
-                { value: 'vi', label: 'Tiếng Việt', lang: 'vi' },
                 { value: 'en', label: 'English', lang: 'en' },
+                { value: 'vi', label: 'Tiếng Việt', lang: 'vi' },
                 { value: 'ja', label: '日本語', lang: 'ja' },
                 { value: 'ko', label: '한국어', lang: 'ko' },
               ]}
