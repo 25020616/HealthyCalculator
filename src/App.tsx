@@ -314,7 +314,12 @@ function Metric({ label, value, unit, lead, color, icon, caption, switcher, onOp
       </Button>
     </div>
     <strong>{value == null ? '—' : <Count value={value} format={formatNumber} />}{unit && <> <small>{unit}</small></>}</strong>
-    <small className="metric-caption" title={caption}>{caption}</small>
+    <div className="metric-footer">
+      <small className="metric-caption" title={caption}>{caption}</small>
+      {switcher && <Button variant="quiet" className="metric-serving-shortcut" onClick={onOpen} aria-haspopup="dialog">
+        {t('Xem kcal từng món')}
+      </Button>}
+    </div>
   </Card>
 }
 

@@ -69,6 +69,7 @@ export const appTranslations: Translations = {
   'Tất cả khẩu phần': ['All servings', 'すべての分量', '모든 분량'],
   '{count} khẩu phần đã lưu': ['{count} logged servings', '保存済み {count} 件', '기록 {count}개'],
   'Chọn khẩu phần để xem': ['Choose a serving to view', '表示する分量を選択', '볼 분량 선택'],
+  'Xem kcal từng món': ['View kcal by food', '食品ごとの kcal を見る', '음식별 kcal 보기'],
   'Mục cũ được ước tính từ dữ liệu hiện tại.': ['Older entries use estimates from current data.', '過去の記録は現在のデータをもとに推定しています。', '이전 기록은 현재 데이터를 바탕으로 추정합니다.'],
   'Xem nhật ký': ['View journal', '記録を見る', '기록 보기'],
   'Soạn khẩu phần': ['Build a serving', '分量を作成', '분량 만들기'],

@@ -131,6 +131,9 @@ kbd { font-family: var(--font-sans); padding: 2px 6px; border: 1px solid var(--l
 .metric strong small { font-size: .78rem; letter-spacing: 0; font-weight: 650; color: var(--muted); }
 .metric-lead strong small, .metric-lead .metric-caption { color: #223557; }
 .metric-caption { color: var(--muted); font-size: 10px; font-weight: 580; line-height: 1.35; overflow-wrap: anywhere; }
+.metric-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 8px; min-width: 0; }
+.metric-serving-shortcut.button { min-height: 26px; padding: 2px 5px; border-radius: 6px; color: var(--accent-ink); font-size: .72rem; text-decoration: underline; text-underline-offset: 2px; white-space: normal; text-align: start; }
+.metric-serving-shortcut.button:hover, .metric-serving-shortcut.button:focus-visible { background: #edf4ff88; border-color: transparent; outline-color: var(--accent-ink); }
 .button.card-expand { width: 31px; height: 31px; min-height: 31px; min-width: 31px; padding: 0; border-radius: 50%; border-color: var(--line); background: var(--panel); }
 .metric-lead .card-expand { color: #1b2b46; background: #edf4ff88; border-color: #263d6738; }
 .metric-lead .card-expand:focus-visible { outline-color: var(--accent-ink); }
