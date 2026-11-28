@@ -1,0 +1,26 @@
+.portion-card[id], .chart-card[id] {
+  scroll-margin-top: 160px;
+}
+
+.journal-toast-slot {
+  position: fixed;
+  z-index: 52;
+  right: max(16px, calc((100vw - var(--max)) / 2));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.journal-toast {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 8px 26px #03060e80;
+  font-size: .85rem;
+  font-weight: 720;
+}
+
+.journal-toast svg { color: var(--accent); }

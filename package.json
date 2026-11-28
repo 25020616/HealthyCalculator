@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.2.6",
+    "@fontsource/instrument-serif": "^5.2.7",
     "lucide-react": "^0.577.0",
     "motion": "^12.38.0",
     "react": "^19.2.0",

@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowLeft, ArrowUpRight, BookOpen, Calculator, ChevronRight, CircleHelp, Database, Flame, FlaskConical, Leaf, Search, Soup, Utensils } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, Calculator, Check, ChevronRight, CircleHelp, Database, Flame, FlaskConical, LayoutDashboard, Leaf, Plus, Search, Soup, Utensils } from 'lucide-react'
 import { foods, fdcFoodUrl, recipePer100g, scaleNutrients, sources, type Food, type Nutrients } from './nutrition'
 import { format, loadRecipes, normalize, storeRecipes, type Recipe } from './model'
-import { Button, Card, Dialog, Empty, Tabs, cascade, ease, rise, still } from './ui'
+import { Button, Card, Count, Dialog, Empty, RevealRow, Tabs, cascade, ease, rise, spring, still } from './ui'
 import { Recipes } from './Recipes'
+import { Journal } from './Journal'
+import { localDateKey, useJournal } from './journal-model'
+import './overview-motion.css'
 
 const views = [
-  { id: 'calculator', label: 'Tính khẩu phần', icon: <Calculator size={16} /> },
+  { id: 'calculator', label: 'Tổng quan', icon: <LayoutDashboard size={15} /> },
   { id: 'foods', label: 'Thực phẩm', icon: <Database size={16} /> },
   { id: 'recipes', label: 'Công thức của tôi', icon: <Soup size={16} /> },
   { id: 'guide', label: 'Nguồn & hướng dẫn', icon: <BookOpen size={16} /> },
@@ -37,6 +40,7 @@ export function App() {
   const [grams, setGrams] = useState('100')
   const [search, setSearch] = useState(false)
   const [storageFailed, setStorageFailed] = useState(false)
+  const journal = useJournal()
   const reduced = useReducedMotion()
   const main = useRef<HTMLElement>(null)
   const firstRoute = useRef(true)
@@ -79,29 +83,34 @@ export function App() {
   }
   const useFood = (food: Food) => selectPortion({ kind: 'food', id: food.id })
   const useRecipe = (recipe: Recipe) => selectPortion({ kind: 'recipe', id: recipe.id })
+  const boot = (delay: number) => ({
+    initial: reduced ? false as const : { opacity: 0, y: 5, filter: 'blur(8px)' },
+    animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+    transition: { duration: reduced ? 0 : .35, delay: reduced ? 0 : delay, ease },
+  })
 
   return <>
     <a href="#main" className="skip" onClick={event => { event.preventDefault(); main.current?.focus() }}>Đến nội dung chính</a>
-    <header className="chrome">
+    <motion.header className="chrome" {...boot(0)}>
       <div className="chrome-top">
-        <a className="brand" href="#/calculator" onClick={event => navigate('calculator', event)}>
-          <motion.span className="brand-mark" initial={reduced ? false : { scale: .78, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 350, damping: 24 }}><Leaf size={23} /></motion.span>
+        <motion.a className="brand" href="#/calculator" onClick={event => navigate('calculator', event)} {...boot(.04)}>
+          <motion.span className="brand-mark" initial={reduced ? false : { scale: .7, rotate: -18 }} animate={{ scale: 1, rotate: 0 }} transition={spring}><Leaf size={21} /></motion.span>
           <span>Healthy<em>Calculator</em><small>DINH DƯỠNG THEO KHẨU PHẦN</small></span>
-        </a>
-        <Button variant="quiet" className="chrome-search" aria-label="Tìm thực phẩm hoặc công thức" onClick={() => setSearch(true)}><Search size={17} /><span>Tìm thực phẩm hoặc công thức</span><kbd>Ctrl K</kbd></Button>
-        <a className="chrome-back" href="https://giahuydevtrai.online/" aria-label="Về portfolio Gia Huy"><ArrowLeft size={14} /><span>Gia Huy</span></a>
+        </motion.a>
+        <Button variant="quiet" className="chrome-search" aria-label="Tìm thực phẩm hoặc công thức" onClick={() => setSearch(true)} {...boot(.10)}><Search size={17} /><span>Tìm thực phẩm hoặc công thức</span><kbd>Ctrl K</kbd></Button>
+        <motion.a className="chrome-back" href="https://giahuydevtrai.online/" aria-label="Về portfolio Gia Huy" {...boot(.15)}><ArrowLeft size={14} /><span>Gia Huy</span></motion.a>
       </div>
-      <div className="chrome-bottom">
+      <motion.div className="chrome-bottom" {...boot(.20)}>
         <Tabs view={view} links={views} onNavigate={(event, id) => navigate(id, event)} />
         <span className="source-tag"><span aria-hidden /> USDA FoodData Central</span>
-      </div>
-    </header>
+      </motion.div>
+    </motion.header>
     <main className="app-main" tabIndex={-1} ref={main} id="main">
-      {storageFailed && <p className="storage-warning" role="status">Trình duyệt chưa lưu được dữ liệu. Các thay đổi hiện chỉ có hiệu lực trong phiên này.</p>}
-      <AnimatePresence mode="wait" initial={!reduced} onExitComplete={() => main.current?.focus({ preventScroll: true })}>
+      {(storageFailed || journal.storageIssue) && <p className="storage-warning" role="status">Trình duyệt chưa lưu được dữ liệu. Các thay đổi hiện chỉ có hiệu lực trong phiên này.</p>}
+      <AnimatePresence mode="wait" onExitComplete={() => main.current?.focus({ preventScroll: true })}>
         <motion.div key={view} className="page-view" variants={cascade} initial={reduced ? false : 'hidden'} animate="visible"
-          exit={reduced ? { opacity: 1, transition: { duration: 0 } } : { opacity: 0, scale: .991, y: -4, filter: 'blur(6px)', transition: { duration: .14, ease: 'easeOut' } }}>
-          {view === 'calculator' && <CalculatorView selected={selected} grams={grams} setGrams={setGrams} recipes={recipes} onSelect={setSelected} goRecipes={() => navigate('recipes')} />}
+          exit={reduced ? { opacity: 1, transition: { duration: 0 } } : { opacity: 0, scale: .988, y: -8, filter: 'blur(10px)', transition: { duration: .14, ease: 'easeOut' } }}>
+          {view === 'calculator' && <CalculatorView selected={selected} grams={grams} setGrams={setGrams} recipes={recipes} onSelect={setSelected} goRecipes={() => navigate('recipes')} journal={journal} />}
           {view === 'foods' && <Foods onUse={useFood} />}
           {view === 'recipes' && <>
             <Heading label="Công thức của tôi" title="Cân theo" accent="cách bạn làm." description="Lưu lượng nguyên liệu và khối lượng thành phẩm để dùng lại mỗi lần cân khẩu phần." />
@@ -112,45 +121,72 @@ export function App() {
         </motion.div>
       </AnimatePresence>
     </main>
-    <footer className="app-footer"><span><Leaf size={14} /> HealthyCalculator</span><span>Công thức được lưu trên trình duyệt này.</span><a href="https://giahuydevtrai.online/">Gia Huy <ArrowUpRight size={13} /></a></footer>
+    <footer className="app-footer"><span><Leaf size={14} /> HealthyCalculator</span><span>Công thức và nhật ký lưu trên trình duyệt này.</span><a href="https://giahuydevtrai.online/">Gia Huy <ArrowUpRight size={13} /></a></footer>
     {search && <QuickSearch recipes={recipes} onClose={() => setSearch(false)} onFood={useFood} onRecipe={useRecipe} onFloss={() => selectPortion({ kind: 'floss', id: sampleFloss.id })} />}
   </>
 }
 
-function Heading({ label, title, accent, description }: { label: string; title: string; accent: string; description: string }) {
+function Heading({ label, title, accent, description, actions }: { label: string; title: string; accent: string; description: string; actions?: React.ReactNode }) {
   const reduced = useReducedMotion()
   return <motion.header className="page-heading" variants={reduced ? still : rise}>
-    <p className="eyebrow"><span aria-hidden />{label}</p>
-    <h1>{title} <em>{accent}</em></h1>
-    <p>{description}</p>
+    <div className="hero-copy">
+      <p className="eyebrow"><span aria-hidden />{label}</p>
+      <h1 className="hero-title"><motion.span variants={reduced ? still : rise}>{title}</motion.span>{' '}<motion.em className="hero-accent" variants={reduced ? still : {
+        hidden: { opacity: 0, y: 7, filter: 'blur(8px)' },
+        visible: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: .39, delay: .05, ease } },
+      }}>{accent}</motion.em></h1>
+      <p className="hero-description">{description}</p>
+    </div>
+    {actions && <div className="hero-actions">{actions}</div>}
   </motion.header>
 }
 
-function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipes }: {
+function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipes, journal }: {
   selected: Portion
   grams: string
   setGrams: (value: string) => void
   recipes: Recipe[]
   onSelect: (value: Portion) => void
   goRecipes: () => void
+  journal: ReturnType<typeof useJournal>
 }) {
+  const [logOpen, setLogOpen] = useState(false)
+  const [saved, setSaved] = useState(0)
+  const reduced = useReducedMotion()
+  useEffect(() => {
+    if (!saved) return
+    const timeout = window.setTimeout(() => setSaved(0), 3600)
+    return () => window.clearTimeout(timeout)
+  }, [saved])
+  function jumpTo(id: string) {
+    const panel = document.getElementById(id)
+    panel?.focus({ preventScroll: true })
+    panel?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  }
   const food = selected.kind === 'food' ? foods.find(item => item.id === selected.id) : undefined
   const recipe = selected.kind === 'floss' ? sampleFloss : selected.kind === 'recipe' ? recipes.find(item => item.id === selected.id) : undefined
   const per100 = food?.nutrients ?? (recipe ? recipePer100g(recipe.ingredients, recipe.yieldGrams) : null)
   const amount = Number(grams)
   const portion = per100 && grams.trim() && amount > 0 && amount <= 100000 ? scaleNutrients(per100, amount) : null
   const selectedValue = selected.kind + ':' + selected.id
+  const selectedName = food?.vi ?? recipe?.name
+  const caption = portion && selectedName ? `${format(amount)} g · ${selectedName}` : 'Chọn khẩu phần để xem chi tiết'
 
   return <>
-    <Heading label="Dinh dưỡng theo khẩu phần" title="Bữa ăn của bạn," accent="tính theo gram." description="Chọn thực phẩm hoặc công thức tự lưu để xem năng lượng và các chất dinh dưỡng trong khẩu phần." />
-    <div className="nutrition-stats" aria-label="Thông tin khẩu phần">
-      <Metric lead label="Năng lượng" value={portion?.kcal} unit="kcal" icon={<Flame size={17} />} />
-      <Metric label="Đạm" value={portion?.protein} unit="g" color={macros[0].color} />
-      <Metric label="Carbohydrate" value={portion?.carbs} unit="g" color={macros[1].color} />
-      <Metric label="Chất béo" value={portion?.fat} unit="g" color={macros[2].color} />
-    </div>
-    <div className="calculator-grid">
-      <Card className="card-inner portion-card">
+    <Heading label="Tổng quan dinh dưỡng" title="Bữa ăn của bạn," accent="tính theo gram." description="Tính dinh dưỡng theo khẩu phần và xem lại những món bạn đã lưu."
+      actions={<>
+        <Button onClick={() => jumpTo('portion-panel')}><Calculator size={16} /> Chỉnh khẩu phần</Button>
+        <Button variant="primary" disabled={!portion || !selectedName} onClick={() => setLogOpen(true)}><Plus className="primary-plus" size={17} /> Lưu khẩu phần</Button>
+      </>} />
+    <motion.div className="nutrition-stats" variants={cascade} aria-label="Thông tin khẩu phần">
+      <Metric lead label="Năng lượng" value={portion?.kcal} unit="kcal" caption={caption} icon={<Flame size={16} />} onOpen={() => jumpTo('portion-panel')} />
+      <Metric label="Đạm" value={portion?.protein} unit="g" caption={caption} color={macros[0].color} onOpen={() => jumpTo('composition-panel')} />
+      <Metric label="Carbohydrate" value={portion?.carbs} unit="g" caption={caption} color={macros[1].color} onOpen={() => jumpTo('composition-panel')} />
+      <Metric label="Chất béo" value={portion?.fat} unit="g" caption={caption} color={macros[2].color} onOpen={() => jumpTo('composition-panel')} />
+    </motion.div>
+    <Journal entries={journal.entries} remove={journal.remove} restore={journal.restore} />
+    <RevealRow className="calculator-grid">
+      <Card className="card-inner portion-card" id="portion-panel" tabIndex={-1} aria-label="Thực phẩm và khối lượng">
         <div className="panel-head"><div><p className="eyebrow">Khẩu phần</p><h2>Thực phẩm &amp; khối lượng</h2></div><span className="panel-icon"><Utensils size={21} /></span></div>
         <div className="portion-fields">
           <label>Thực phẩm hoặc công thức
@@ -177,24 +213,58 @@ function CalculatorView({ selected, grams, setGrams, recipes, onSelect, goRecipe
         </div>
         {!portion && <p className="validation" role="status">Nhập khối lượng lớn hơn 0 g và không quá 100.000 g.</p>}
       </Card>
-      <Card className="card-inner chart-card">
+      <Card className="card-inner chart-card" id="composition-panel" tabIndex={-1} aria-label="Thành phần khẩu phần">
         <div className="panel-head"><div><p className="eyebrow">Thành phần khẩu phần</p><h2>Đạm, carb và chất béo</h2></div><span className="panel-icon"><FlaskConical size={21} /></span></div>
         <Composition values={portion} />
         <p className="chart-foot">Tỷ trọng theo gram của ba nhóm chất trong phần ăn. Chất xơ được hiển thị riêng và đã nằm trong tổng carbohydrate.</p>
       </Card>
+    </RevealRow>
+    <RevealRow>
+      <Card className="card-inner helper-card">
+        <span className="panel-icon"><Soup size={22} /></span>
+        <div><h2>Ruốc ức gà nhà bạn làm khác?</h2><p>Dùng khối lượng nguyên liệu và số gram ruốc sau khi làm, hoặc nhập trực tiếp tỷ lệ gram ức gà trên mỗi gram ruốc.</p></div>
+        <Button onClick={goRecipes}>Tùy chỉnh công thức <ChevronRight size={16} /></Button>
+      </Card>
+    </RevealRow>
+    {logOpen && selectedName && portion && <LogPortion name={selectedName} grams={amount} onClose={() => setLogOpen(false)} onSave={date => {
+      if (!journal.add(selectedName, amount, date)) return false
+      setLogOpen(false)
+      setSaved(Date.now())
+      return true
+    }} />}
+    <div className="journal-toast-slot" role="status">
+      <AnimatePresence>
+        {Boolean(saved) && <motion.div className="journal-toast" initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}><Check size={17} /> Đã thêm vào nhật ký.</motion.div>}
+      </AnimatePresence>
     </div>
-    <Card className="card-inner helper-card">
-      <span className="panel-icon"><Soup size={22} /></span>
-      <div><h2>Ruốc ức gà nhà bạn làm khác?</h2><p>Dùng khối lượng nguyên liệu và số gram ruốc sau khi làm, hoặc nhập trực tiếp tỷ lệ gram ức gà trên mỗi gram ruốc.</p></div>
-      <Button onClick={goRecipes}>Tùy chỉnh công thức <ChevronRight size={16} /></Button>
-    </Card>
   </>
 }
 
-function Metric({ label, value, unit, lead, color, icon }: { label: string; value?: number; unit: string; lead?: boolean; color?: string; icon?: React.ReactNode }) {
+function LogPortion({ name, grams, onSave, onClose }: { name: string; grams: number; onSave: (date: string) => boolean; onClose: () => void }) {
+  const today = localDateKey()
+  const [invalid, setInvalid] = useState(false)
+  return <Dialog title="Lưu khẩu phần" onClose={onClose}>
+    <form className="log-form" onSubmit={event => {
+      event.preventDefault()
+      const date = new FormData(event.currentTarget).get('date')
+      setInvalid(typeof date !== 'string' || !onSave(date))
+    }}>
+      <div className="portion-note"><span className="note-icon"><Utensils size={17} /></span><div><strong>{name}</strong><p>{format(grams)} g</p></div></div>
+      <label>Ngày ăn<input name="date" type="date" required max={today} defaultValue={today} onChange={() => setInvalid(false)} /></label>
+      {invalid && <p className="validation" role="alert">Kiểm tra ngày và khối lượng trước khi lưu.</p>}
+      <Button type="submit" variant="primary"><Plus className="primary-plus" size={16} /> Thêm vào nhật ký</Button>
+    </form>
+  </Dialog>
+}
+
+function Metric({ label, value, unit, lead, color, icon, caption, onOpen }: { label: string; value?: number; unit: string; lead?: boolean; color?: string; icon?: React.ReactNode; caption: string; onOpen: () => void }) {
   return <Card className={'metric ' + (lead ? 'metric-lead' : '')}>
-    <span className="metric-label">{icon ?? <span className="macro-dot" style={{ background: color }} />}{label}</span>
-    <strong>{value === undefined ? '—' : format(value)} <small>{unit}</small></strong>
+    <div className="metric-top">
+      <span className="metric-label">{icon ?? <span className="macro-dot" style={{ background: color }} />}{label}</span>
+      <Button variant="icon" className="card-expand" onClick={onOpen} aria-label={'Chi tiết ' + label.toLowerCase()}><ArrowUpRight size={14} /></Button>
+    </div>
+    <strong>{value === undefined ? '—' : <Count value={value} format={format} />} <small>{unit}</small></strong>
+    <small className="metric-caption" title={caption}>{caption}</small>
   </Card>
 }
 
@@ -226,11 +296,12 @@ function Composition({ values }: { values: Nutrients | null }) {
       <div className="donut-label"><strong>{values ? format(focus ? focus.value : total) : '—'} <small>g</small></strong><span>{focus?.label ?? 'Tổng ba nhóm chất'}</span></div>
     </div>
     <div className="macro-list" aria-label="Chi tiết các chất dinh dưỡng">
-      {segments.map(segment => <button key={segment.key} type="button" className="macro-row" aria-pressed={active === segment.key} onClick={() => setActive(active === segment.key ? undefined : segment.key)}
+      {segments.map(segment => <motion.button key={segment.key} type="button" className="macro-row" aria-pressed={active === segment.key} onClick={() => setActive(active === segment.key ? undefined : segment.key)}
+        whileTap={reduced ? undefined : { scale: .96 }} transition={spring}
         onPointerEnter={event => { if (event.pointerType === 'mouse') setActive(segment.key) }} onPointerLeave={() => setActive(undefined)}
         onFocus={() => setActive(segment.key)} onBlur={() => setActive(undefined)}>
         <span className="macro-dot" style={{ background: segment.color }} /><span>{segment.label}</span><strong>{values ? format(segment.value) : '—'} g</strong>
-      </button>)}
+      </motion.button>)}
       <div className="fiber-row"><span>Chất xơ</span><strong>{values ? format(values.fiber) : '—'} g</strong></div>
     </div>
   </div>
