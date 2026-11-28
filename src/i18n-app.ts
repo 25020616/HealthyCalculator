@@ -10,6 +10,7 @@ export const appTranslations: Translations = {
   'Tìm thực phẩm hoặc công thức': ['Find foods or recipes', '食品やレシピを検索', '식품 또는 레시피 찾기'],
   'Ngôn ngữ': ['Language', '言語', '언어'],
   'Tài khoản': ['Account', 'アカウント', '계정'],
+  'Mã nguồn GitHub': ['GitHub source', 'GitHub ソース', 'GitHub 소스'],
   'Tổng quan': ['Overview', '概要', '개요'],
   'Thực phẩm': ['Foods', '食品', '식품'],
   'Công thức của tôi': ['My recipes', 'マイレシピ', '내 레시피'],

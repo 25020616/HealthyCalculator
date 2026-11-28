@@ -1,6 +1,6 @@
 # HealthyCalculator
 
-Máy tính dinh dưỡng theo khẩu phần và khối lượng công thức gia đình. Giao diện bằng React, TypeScript, Vite, Tailwind và Motion. Công thức riêng và nhật ký khẩu phần lưu trong trình duyệt.
+Máy tính dinh dưỡng theo khẩu phần, nhật ký calories theo ngày, ước tính calories duy trì (BMR/TDEE) và khối lượng công thức gia đình. Mã nguồn mở theo giấy phép MIT tại [github.com/25020616/HealthyCalculator](https://github.com/25020616/HealthyCalculator) · Web: [healthycalculator.giahuydevtrai.online](https://healthycalculator.giahuydevtrai.online/). Giao diện bằng React, TypeScript, Vite, Tailwind và Motion. Công thức riêng và nhật ký khẩu phần lưu trong trình duyệt.
 
 ## Chạy trên máy
 

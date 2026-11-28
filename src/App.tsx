@@ -174,7 +174,7 @@ export function App() {
         </motion.div>
       </AnimatePresence>
     </main>
-    <footer className="app-footer"><span><Leaf size={14} /> HealthyCalculator</span><a href="#/data" onClick={event => navigate('data', event)}>{t('Sao lưu dữ liệu')} <ArrowUpRight size={13} /></a><a href="https://giahuydevtrai.online/">Gia Huy <ArrowUpRight size={13} /></a></footer>
+    <footer className="app-footer"><span><Leaf size={14} /> HealthyCalculator</span><a href="#/data" onClick={event => navigate('data', event)}>{t('Sao lưu dữ liệu')} <ArrowUpRight size={13} /></a><a href="https://github.com/25020616/HealthyCalculator" target="_blank" rel="noopener noreferrer">{t('Mã nguồn GitHub')} <ArrowUpRight size={13} /></a><a href="https://giahuydevtrai.online/">Gia Huy <ArrowUpRight size={13} /></a></footer>
     {search && <QuickSearch recipes={recipes} catalog={catalog} loading={catalogStatus === 'loading'} onClose={() => setSearch(false)} onFood={useFood} onRecipe={useRecipe} onFloss={() => selectPortion('floss:' + sampleFloss.id)} />}
     <AccountDialog account={account} open={accountOpen} onClose={() => setAccountOpen(false)} />
   </>
