@@ -26,6 +26,7 @@
 .catalog-muted { margin-top: 5px; }
 .catalog-filters { flex-wrap: wrap; justify-content: flex-end; }
 .catalog-filters > .search-field { width: clamp(17rem, 24vw, 25rem); }
+.foods-card .table-wrap { position: relative; }
 .foods-card table th[scope="row"] { min-width: 200px; overflow-wrap: anywhere; }
 .food-record-link { width: auto; white-space: nowrap; }
 .food-record-link svg { flex: none; }
