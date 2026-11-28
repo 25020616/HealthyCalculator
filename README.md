@@ -18,9 +18,11 @@ Mẫu ruốc ức gà gồm 300 g ức gà đã nướng cho 100 g thành phẩm
 
 ## Nhật ký
 
-Trong máy tính khẩu phần, bấm **Thêm món**, chọn món và nhập khối lượng. Chọn ngày ăn rồi bấm **Lưu khẩu phần** để ghi các món thành một mục. Mở mục này trong nhật ký để xem lại thành phần tại thời điểm lưu. Biểu đồ trang **Tổng quan** đếm số mục đã lưu từng ngày trong 7, 30 hoặc 90 ngày.
+Trong máy tính khẩu phần, bấm **Thêm món**, chọn món và nhập khối lượng. Chọn ngày ăn rồi bấm **Lưu khẩu phần** để ghi các món thành một mục. Mở mục này trong nhật ký để xem lại thành phần tại thời điểm lưu. Biểu đồ trang **Tổng quan** hiển thị lịch sử calories theo từng ngày trong 7, 30 hoặc 90 ngày.
 
-Các thẻ thành phần và biểu đồ mặc định tổng hợp các khẩu phần đã ghi vào ngày đang chọn. Dùng nút ba chấm trên thẻ đầu để xem từng khẩu phần hoặc từng món, gồm kcal và thành phần đã lưu. Món trong bản ghi cũ có thể được ước tính lại nếu tên khớp duy nhất với thực phẩm hoặc công thức hiện có.
+Thẻ đầu tiên hiển thị tổng kcal của tất cả món đã lưu vào ngày đang chọn. Các thẻ thành phần và biểu đồ cũng tổng hợp số liệu theo ngày. Dùng nút ba chấm hoặc **Xem kcal từng món** trên thẻ đầu để xem từng khẩu phần hoặc từng món, gồm kcal và thành phần đã lưu. Món trong bản ghi cũ có thể được ước tính lại nếu tên khớp duy nhất với thực phẩm hoặc công thức hiện có.
+
+Trang **Tổng quan** có thêm mục **Calories cần đủ mỗi ngày** (tính BMR và mức duy trì TDEE theo công thức Mifflin-St Jeor cho người từ 18 tuổi trở lên) để đối chiếu nhanh với tổng kcal đã ghi trong ngày, cùng các nút chọn nhanh khối lượng và xem trước dinh dưỡng khi thêm món.
 
 ## Ngôn ngữ và lưu trữ
 

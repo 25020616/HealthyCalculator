@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowUpRight, Check, MoreHorizontal, Pencil, Plus, Trash2, Undo2, Utensils } from 'lucide-react'
 import type { Catalog } from './catalog'
 import { parseDailyPlanDate } from './daily-plan-model'
@@ -6,8 +7,8 @@ import { FoodPicker } from './FoodPicker'
 import { foodBasis, foodName, useI18n, type Locale, type Translate } from './i18n'
 import { localDateKey } from './journal-model'
 import type { Recipe } from './model'
-import { fdcFoodUrl, recipePer100g, scaleNutrients, type NutrientAmount } from './nutrition'
-import { Button, Card } from './ui'
+import { fdcFoodUrl, recipePer100g, scaleNutrients, sumNutrients, type NutrientAmount } from './nutrition'
+import { Button, Card, ease, NumberStepper, SegmentedPill } from './ui'
 import './meal-editor.css'
 
 export const sampleFloss: Recipe = {
@@ -16,6 +17,7 @@ export const sampleFloss: Recipe = {
   ingredients: [{ foodId: 'chicken-breast-roasted', grams: 300 }],
   yieldGrams: 100,
 }
+const quickGramPresets = [50, 100, 150, 200] as const
 const sampleKey = 'floss:' + sampleFloss.id
 export type MealDraftItem = { id: string; foodId: string; grams: number }
 type ItemDraft = { id?: string; foodId: string; grams: string }
@@ -47,6 +49,7 @@ type Props = {
 
 export function MealEditor({ items, catalog, recipes, date, energy, onDateChange, onChange, onSave, savedNotice }: Props) {
   const { t, locale, formatNumber } = useI18n()
+  const reduced = useReducedMotion()
   const [draft, setDraft] = useState<ItemDraft>()
   const [openMenu, setOpenMenu] = useState<string>()
   const [validation, setValidation] = useState('')
@@ -137,15 +140,55 @@ export function MealEditor({ items, catalog, recipes, date, energy, onDateChange
 
   function renderEditor() {
     if (!draft) return null
+    const draftGrams = Number(draft.grams)
+    const preview = draft.foodId && Number.isFinite(draftGrams) && draftGrams > 0 && draftGrams <= 100000
+      ? resolveMealItem({ id: 'preview', foodId: draft.foodId, grams: draftGrams }, catalog, recipes, locale, t).nutrients
+      : undefined
+    const amountText = (value: NutrientAmount | undefined) => value == null ? '—' : formatNumber(value)
+    const activePreset = quickGramPresets.find(preset => draft.grams.trim() === String(preset))
     return <form onSubmit={saveItem} className="meal-item-editor" aria-labelledby={formId + '-title'} noValidate>
       <h3 id={formId + '-title'} ref={editorStart} tabIndex={-1}>{t(draft.id ? 'Sửa món ăn' : 'Thêm món')}</h3>
       <div className="portion-fields">
         <FoodPicker catalog={catalog} label={t('Thực phẩm hoặc công thức')} value={draft.foodId} extraOptions={recipesInPicker}
           onChange={foodId => { setDraft({ ...draft, foodId }); setValidation('') }} required />
-        <label>{t('Khối lượng phần ăn')}<span className="amount-field">
-          <input type="number" inputMode="decimal" min=".01" max="100000" step="any" required value={draft.grams} onChange={event => { setDraft({ ...draft, grams: event.target.value }); setValidation('') }} />
-          <span aria-hidden>g</span>
-        </span></label>
+        <div className="meal-grams-field">
+          <label htmlFor={formId + '-grams'}>{t('Khối lượng phần ăn')}</label>
+          <NumberStepper
+            id={formId + '-grams'}
+            value={draft.grams}
+            onChange={grams => { setDraft({ ...draft, grams }); setValidation('') }}
+            min={1}
+            max={100000}
+            step={10}
+            decimals={1}
+            unit="g"
+            required
+            placeholder="100"
+            decreaseLabel={t('Giảm khối lượng')}
+            increaseLabel={t('Tăng khối lượng')}
+          />
+        </div>
+      </div>
+      <div className="meal-preset-row">
+        <SegmentedPill
+          ariaLabel={t('Chọn nhanh khối lượng')}
+          value={activePreset ? String(activePreset) : undefined}
+          onChange={next => { setDraft({ ...draft, grams: next }); setValidation('') }}
+          options={quickGramPresets.map(preset => ({ id: String(preset), label: `${preset} g` }))}
+          className="meal-preset-segmented"
+        />
+        <AnimatePresence mode="wait">
+          {preview && (
+            <motion.span key={draft.foodId + ':' + draft.grams} className="meal-item-preview" aria-live="polite"
+              initial={reduced ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -3 }}
+              transition={reduced ? { duration: 0 } : { duration: .16, ease }}>
+              <strong>{amountText(preview.kcal)} kcal</strong>
+              {' · '}{t('Đạm')} {amountText(preview.protein)} g
+              {' · '}{t('Carbohydrate')} {amountText(preview.carbs)} g
+              {' · '}{t('Chất béo')} {amountText(preview.fat)} g
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
       {validation && <p className="validation" role="alert">{t(validation)}</p>}
       <div className="meal-edit-actions">
@@ -199,7 +242,19 @@ export function MealEditor({ items, catalog, recipes, date, energy, onDateChange
       <span role="status">{t('Đã xóa món khỏi khẩu phần.')}</span>
       <Button variant="quiet" onClick={undoRemoval}><Undo2 size={15} />{t('Hoàn tác')}</Button>
     </div>}
-    {items.length > 0 && <p className="meal-energy">{t('Năng lượng khẩu phần')} <strong>{energy == null ? '—' : formatNumber(energy)} kcal</strong></p>}
+    {items.length > 0 && (() => {
+      const resolvedNutrients = items.flatMap(item => item.nutrients ? [item.nutrients] : [])
+      const summary = resolvedNutrients.length === items.length ? sumNutrients(resolvedNutrients) : null
+      const amountText = (value: NutrientAmount | undefined) => value == null ? '—' : formatNumber(value)
+      return <p className="meal-energy">
+        <span>{t('Năng lượng khẩu phần')} <strong>{energy == null ? '—' : formatNumber(energy)} kcal</strong></span>
+        {summary && <span className="meal-energy-macros">
+          {t('Đạm')} <strong>{amountText(summary.protein)} g</strong>
+          {' · '}{t('Carbohydrate')} <strong>{amountText(summary.carbs)} g</strong>
+          {' · '}{t('Chất béo')} <strong>{amountText(summary.fat)} g</strong>
+        </span>}
+      </p>
+    })()}
     <form className="meal-save-form" onSubmit={saveMeal}>
       <label>{t('Ngày ăn')}<input name="date" type="date" lang={locale} max={today} required value={date}
         onChange={event => {

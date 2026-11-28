@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Database, Flame, FlaskConical, Globe2, HardDrive, History, LayoutDashboard, Leaf, MoreHorizontal, Plus, RefreshCw, Search, Soup, UserRound, Utensils } from 'lucide-react'
 import { fdcFoodUrl, foodSources, nutrientKeys, sources, sumNutrients, type Food, type FoodSource, type NutrientAmount, type Nutrients } from './nutrition'
 import { loadRecipes, normalize, storeRecipes, type Recipe } from './model'
-import { Button, Card, Count, Dialog, Empty, RevealRow, Tabs, cascade, ease, rise, spring, still } from './ui'
+import { Button, Card, Count, Dialog, Empty, GlassSelect, RevealRow, Tabs, cascade, ease, rise, spring, still } from './ui'
 import { Recipes } from './Recipes'
 import { Journal } from './Journal'
 import { localDateKey, useJournal, type JournalEntry } from './journal-model'
@@ -18,6 +18,7 @@ import { DataBackup } from './DataBackup'
 import { loadPlan, mergeById, storePlan, type BackupData } from './backup-model'
 import { parseDailyPlanDate, type DailyPlanItem } from './daily-plan-model'
 import { makeLegacyResolver, summarizeDay } from './daily-composition'
+import { EnergyNeeds } from './EnergyNeeds'
 import './catalog.css'
 import './overview-motion.css'
 import './daily-composition.css'
@@ -122,14 +123,20 @@ export function App() {
         </motion.a>
         <Button variant="quiet" className="chrome-search" aria-label={t('Tìm thực phẩm hoặc công thức')} onClick={() => setSearch(true)} {...boot(.10)}><Search size={17} /><span>{t('Tìm thực phẩm hoặc công thức')}</span><kbd>Ctrl K</kbd></Button>
         <motion.div className="chrome-preferences" {...boot(.15)}>
-          <label className="language-select"><Globe2 size={16} aria-hidden />
-            <select aria-label={t('Ngôn ngữ')} value={locale} onChange={event => setLocale(event.target.value as Locale)}>
-              <option value="vi" lang="vi">Tiếng Việt</option>
-              <option value="en" lang="en">English</option>
-              <option value="ja" lang="ja">日本語</option>
-              <option value="ko" lang="ko">한국어</option>
-            </select>
-          </label>
+          <div className="language-select"><Globe2 size={16} aria-hidden />
+            <GlassSelect
+              ariaLabel={t('Ngôn ngữ')}
+              align="end"
+              value={locale}
+              onChange={(next: Locale) => setLocale(next)}
+              options={[
+                { value: 'vi', label: 'Tiếng Việt', lang: 'vi' },
+                { value: 'en', label: 'English', lang: 'en' },
+                { value: 'ja', label: '日本語', lang: 'ja' },
+                { value: 'ko', label: '한국어', lang: 'ko' },
+              ]}
+            />
+          </div>
           <Button variant="quiet" className="chrome-account" aria-label={t('Tài khoản')} onClick={() => setAccountOpen(true)}><UserRound size={17} /><span>{t('Tài khoản')}</span></Button>
         </motion.div>
       </div>
@@ -253,16 +260,16 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
         <Button variant="primary" onClick={() => jumpTo('portion-panel', 'new-serving-food')}><Plus className="primary-plus" size={17} /> {t('Soạn khẩu phần')}</Button>
       </>} />
     <motion.div className="nutrition-stats" variants={cascade} aria-label={t(serving ? 'Thông tin khẩu phần' : 'Tổng hợp trong ngày')}>
-      <Metric lead label={serving ? 'Calo khẩu phần' : 'Tất cả khẩu phần'} value={serving ? serving.values?.kcal : day.count}
-        unit={serving ? 'kcal' : undefined} caption={scopeCaption}
-        icon={serving ? <Flame size={16} /> : <Utensils size={16} />}
+      <Metric lead label={serving ? 'Calo khẩu phần' : 'Tổng calo'} value={displayed?.kcal}
+        unit="kcal" caption={scopeCaption}
+        icon={<Flame size={16} />}
         switcher onOpen={() => setScopeOpen(true)} />
       <Metric label="Đạm" value={displayed?.protein} unit="g" caption={scopeCaption} color={macros[0].color} onOpen={() => jumpTo('composition-panel')} />
       <Metric label="Carbohydrate" value={displayed?.carbs} unit="g" caption={scopeCaption} color={macros[1].color} onOpen={() => jumpTo('composition-panel')} />
       <Metric label="Chất béo" value={displayed?.fat} unit="g" caption={scopeCaption} color={macros[2].color} onOpen={() => jumpTo('composition-panel')} />
     </motion.div>
     <Journal entries={journal.entries} selectedDate={summaryDate} onSelectDate={changeDate}
-      remove={journal.remove} restore={journal.restore} onView={setViewed} />
+      remove={journal.remove} restore={journal.restore} onView={setViewed} resolveLegacy={resolveLegacy} />
     <RevealRow className="calculator-grid">
       <MealEditor items={resolvedItems} catalog={catalog} recipes={recipes} date={summaryDate} energy={draft?.kcal} onDateChange={changeDate}
         onChange={next => { setSavedId(undefined); onItemsChange(next) }} onSave={saveMeal}
@@ -293,6 +300,9 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
         <Composition values={viewedNutrients} />
       </> : <Empty title={t('Chưa đủ dữ liệu')} />}
     </Dialog>}
+    <RevealRow>
+      <EnergyNeeds loggedKcal={day.nutrients?.kcal} loggedIncomplete={day.incomplete} dateLabel={caption} />
+    </RevealRow>
     <RevealRow>
       <Card className="card-inner helper-card">
         <span className="panel-icon"><Soup size={22} /></span>
@@ -398,12 +408,15 @@ function Foods({ onUse, catalog, loading }: { onUse: (food: Food) => void; catal
         </div>
         <div className="catalog-filters">
           <label className="search-field"><Search size={17} /><input type="search" aria-label={t('Lọc thực phẩm')} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t('Ví dụ: trứng luộc, cá hồi nướng')} /></label>
-          <label><span className="sr-only">{t('Bộ dữ liệu')}</span>
-            <select value={source} onChange={event => { setSource(event.target.value as FoodSource | 'all'); setPage(0) }}>
-              <option value="all">{t('Tất cả nguồn')}</option>
-              {Object.entries(foodSources).map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-            </select>
-          </label>
+          <GlassSelect
+            ariaLabel={t('Bộ dữ liệu')}
+            value={source}
+            onChange={(next: FoodSource | 'all') => { setSource(next); setPage(0) }}
+            options={[
+              { value: 'all', label: t('Tất cả nguồn') },
+              ...Object.entries(foodSources).map(([id, name]) => ({ value: id as FoodSource, label: name })),
+            ]}
+          />
         </div>
       </div>
       {visible.length ? <div className="table-wrap"><table>

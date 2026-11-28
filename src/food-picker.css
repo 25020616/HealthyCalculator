@@ -60,9 +60,11 @@
   padding: 8px 9px;
   cursor: pointer;
   font-size: .84rem;
+  transition: background-color .14s ease, transform .14s ease;
 }
 .food-picker-popup li[data-active], .food-picker-popup li:hover {
   background: color-mix(in srgb, var(--accent, #b5caff) 15%, var(--surface, #111522));
+  transform: translateX(2px);
 }
 .food-picker-popup li > span { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .food-picker-popup li small { color: var(--muted, #a7b4ce); line-height: 1.4; }

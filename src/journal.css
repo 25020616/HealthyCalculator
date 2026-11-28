@@ -85,9 +85,9 @@
 .journal-chart {
   --plot-height: clamp(170px, 27vw, 200px);
   display: grid;
-  grid-template-columns: 2.3em minmax(0, 1fr);
+  grid-template-columns: 3.4em minmax(0, 1fr);
   align-items: start;
-  gap: 7px;
+  gap: 8px;
 }
 .journal-y-axis {
   position: relative;
@@ -95,6 +95,7 @@
   height: var(--plot-height);
   color: var(--muted);
   font-size: .7rem;
+  font-variant-numeric: tabular-nums;
   text-align: end;
 }
 .journal-y-axis span {
@@ -102,6 +103,7 @@
   left: 0;
   right: 0;
   translate: 0 -50%;
+  white-space: nowrap;
 }
 .journal-chart-main { min-width: 0; }
 .journal-plot {
@@ -148,7 +150,7 @@
   position: absolute;
   top: 10px;
   width: max-content;
-  max-width: min(136px, 60%);
+  max-width: min(176px, 65%);
   translate: -50% 0;
   display: grid;
   gap: 3px;

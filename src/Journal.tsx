@@ -2,7 +2,8 @@ import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, ChevronDown, History, List, Trash2, Undo2, Utensils } from 'lucide-react'
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { useI18n } from './i18n'
-import { buildJournalSeries, type JournalEntry } from './journal-model'
+import { buildCalorieSeries, type JournalEntry } from './journal-model'
+import type { Nutrients } from './nutrition'
 import { Button, Card, Empty, ease, spring } from './ui'
 import './journal.css'
 
@@ -13,28 +14,29 @@ type JournalProps = {
   onView?: (entry: JournalEntry) => void
   selectedDate?: string
   onSelectDate?: (date: string) => void
+  resolveLegacy?: (entry: JournalEntry) => Nutrients | null
 }
 
 const mealCopy = {
   vi: {
     open: 'Xem thành phần dinh dưỡng đã lưu', items: 'Món trong phần ăn', scope: 'Lọc nhật ký theo ngày',
     day: 'Ngày đang chọn', all: 'Tất cả ngày', emptyDay: 'Ngày này chưa có bản ghi. Bạn có thể xem các ngày khác trong Tất cả ngày.',
-    chartSelect: (days: number) => `Biểu đồ ${days} ngày. Dùng phím mũi tên để xem trước từng ngày và Enter để chọn.`,
+    chartSelect: (days: number) => `Biểu đồ calories ${days} ngày. Dùng phím mũi tên để xem trước từng ngày và Enter để chọn.`,
   },
   en: {
     open: 'View saved nutrition', items: 'Foods in this portion', scope: 'Filter journal by date',
     day: 'Selected day', all: 'All days', emptyDay: 'There are no entries for this day. Choose All days to see your other entries.',
-    chartSelect: (days: number) => `${days}-day chart. Use arrow keys to preview a day and Enter to select it.`,
+    chartSelect: (days: number) => `${days}-day calorie chart. Use arrow keys to preview a day and Enter to select it.`,
   },
   ja: {
     open: '保存した栄養情報を見る', items: 'この分量に含まれる食品', scope: '日付で記録を絞り込む',
     day: '選択した日', all: 'すべての日', emptyDay: 'この日の記録はありません。「すべての日」でほかの日の記録を確認できます。',
-    chartSelect: (days: number) => `${days}日間のグラフ。矢印キーで日を確認し、Enter キーで選択できます。`,
+    chartSelect: (days: number) => `${days}日間のカロリーグラフ。矢印キーで日を確認し、Enter キーで選択できます。`,
   },
   ko: {
     open: '저장한 영양 정보 보기', items: '이 분량에 포함된 음식', scope: '날짜로 일지 필터링',
     day: '선택한 날', all: '모든 날짜', emptyDay: '이날의 기록은 없어요. 모든 날짜를 선택하면 다른 날의 기록을 볼 수 있어요.',
-    chartSelect: (days: number) => `${days}일 차트. 화살표 키로 날짜를 미리 보고 Enter 키로 선택하세요.`,
+    chartSelect: (days: number) => `${days}일 칼로리 차트. 화살표 키로 날짜를 미리 보고 Enter 키로 선택하세요.`,
   },
 }
 
@@ -61,21 +63,38 @@ function smoothLine(points: Point[]) {
   }, '')
 }
 
-function JournalChart({ entries, selectedDate, onSelectDate }: Pick<JournalProps, 'entries' | 'selectedDate' | 'onSelectDate'>) {
+function niceCalorieStep(maxValue: number) {
+  if (maxValue <= 0) return 500
+  const raw = maxValue / 4
+  const magnitude = 10 ** Math.floor(Math.log10(raw))
+  const normalized = raw / magnitude
+  const multipliers = magnitude >= 100
+    ? [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
+    : [1, 2, 2.5, 3, 4, 5, 6, 8, 10]
+  const factor = multipliers.find(multiplier => multiplier >= normalized) ?? 10
+  return Math.max(1, Math.ceil(factor * magnitude))
+}
+
+function JournalChart({ entries, selectedDate, onSelectDate, resolveLegacy }: Pick<JournalProps, 'entries' | 'selectedDate' | 'onSelectDate' | 'resolveLegacy'>) {
   const { t, locale, formatNumber, formatDate } = useI18n()
   const [range, setRange] = useState<Range>(7)
   const [hoveredRange, setHoveredRange] = useState<Range>()
   const [active, setActive] = useState<number>()
   const reduce = useReducedMotion()
   const uid = useId().replaceAll(':', '')
-  const series = buildJournalSeries(entries, range)
-  const total = series.reduce((sum, point) => sum + point.count, 0)
-  const step = Math.max(1, Math.ceil(Math.max(...series.map(point => point.count), 1) / 4))
+  const series = buildCalorieSeries(entries, range, resolveLegacy)
+  const total = series.reduce((sum, point) => sum + point.kcal, 0)
+  const activeDays = series.filter(point => point.count > 0).length
+  const incompleteDays = series.filter(point => point.missing).length
+  const hasEntries = activeDays > 0
+  const average = activeDays > 0 ? Math.round(total / activeDays) : 0
+  const maxKcal = Math.max(...series.map(point => point.kcal), 0)
+  const step = niceCalorieStep(maxKcal)
   const maximum = step * 4
-  const y = (count: number) => chartBottom - (chartBottom - chartTop) * count / maximum
+  const y = (kcal: number) => chartBottom - (chartBottom - chartTop) * kcal / maximum
   const points = series.map((point, index) => ({
     x: 3 + (plotWidth - 6) * index / (series.length - 1),
-    y: y(point.count),
+    y: y(point.kcal),
   }))
   const line = smoothLine(points)
   const area = line + ' L ' + (plotWidth - 3) + ' ' + chartBottom + ' L 3 ' + chartBottom + ' Z'
@@ -133,7 +152,7 @@ function JournalChart({ entries, selectedDate, onSelectDate }: Pick<JournalProps
     <div className="journal-head">
       <div>
         <p className="eyebrow">{t('Lịch sử')}</p>
-        <h2>{t('Số phần ăn đã lưu')}</h2>
+        <h2>{t('Lịch sử calories theo từng ngày')}</h2>
       </div>
       <LayoutGroup id={uid + '-range'}>
         <div className="journal-ranges" role="group" aria-label={t('Khoảng thời gian')} onPointerLeave={() => setHoveredRange(undefined)}>
@@ -149,16 +168,22 @@ function JournalChart({ entries, selectedDate, onSelectDate }: Pick<JournalProps
       </LayoutGroup>
     </div>
     <div className="journal-overall" aria-live="polite">
-      <strong>{formatNumber(total)}</strong> <span>{t('phần ăn / {days} ngày', { days: range })}</span>
+      <strong>{formatNumber(total)}</strong> <span>{t('kcal / {days} ngày', { days: range })}</span>
     </div>
-    <p className="journal-caption">{t('Mỗi lần lưu được tính là một mục. Ngày chưa ghi có giá trị 0.')}</p>
+    <p className="journal-caption">
+      {incompleteDays > 0
+        ? t('Tổng kcal các món đã lưu từng ngày. Một số mục cũ thiếu dữ liệu kcal không được cộng vào tổng (*).')
+        : hasEntries
+          ? t('Trung bình {avg} kcal/ngày trong {active} ngày có ghi. Ngày chưa ghi có giá trị 0.', { avg: average, active: activeDays })
+          : t('Tổng kcal các món đã lưu theo từng ngày. Ngày chưa ghi có giá trị 0.')}
+    </p>
     <div className="journal-chart">
       <div className="journal-y-axis" aria-hidden="true">
         {ticks.map(tick => <span key={tick} style={{ top: (y(tick) / plotHeight * 100) + '%' }}>{formatNumber(tick)}</span>)}
       </div>
       <div className="journal-chart-main">
         <div className="journal-plot" role="group" tabIndex={0} data-date-select={!!onSelectDate || undefined}
-          aria-label={onSelectDate ? mealCopy[locale].chartSelect(range) : t('Biểu đồ {days} ngày. Dùng phím mũi tên để xem số phần ăn từng ngày.', { days: range })}
+          aria-label={onSelectDate ? mealCopy[locale].chartSelect(range) : t('Biểu đồ calories {days} ngày. Dùng phím mũi tên để xem từng ngày.', { days: range })}
           onPointerMove={event => { if (event.pointerType !== 'touch') pointAt(event) }}
           onPointerDown={pointAt}
           onClick={onSelectDate ? event => {
@@ -184,7 +209,7 @@ function JournalChart({ entries, selectedDate, onSelectDate }: Pick<JournalProps
             </defs>
             {ticks.map(tick => <line key={tick} x1={0} x2={plotWidth} y1={y(tick)} y2={y(tick)}
               className="journal-gridline" vectorEffect="non-scaling-stroke" />)}
-            {total > 0 && <>
+            {hasEntries && <>
               <path clipPath={'url(#' + uid + '-clip)'} d={area} fill={'url(#' + uid + '-fill)'} />
               <motion.path key={line} d={line} className="journal-curve" vectorEffect="non-scaling-stroke"
                 initial={reduce ? false : { pathLength: 0, opacity: 0 }}
@@ -199,12 +224,14 @@ function JournalChart({ entries, selectedDate, onSelectDate }: Pick<JournalProps
                 animate={{ cx: marker.x, cy: marker.y }} transition={indicator} vectorEffect="non-scaling-stroke" />
             </>}
           </svg>
-          {total === 0 && <div className="journal-plot-empty"><ChartNoAxesCombined size={19} aria-hidden /><span>{t('Chưa có bản ghi trong khoảng này')}</span></div>}
+          {!hasEntries && <div className="journal-plot-empty"><ChartNoAxesCombined size={19} aria-hidden /><span>{t('Chưa có bản ghi trong khoảng này')}</span></div>}
           {marker && focused && <motion.div className="journal-tooltip" role="status"
             initial={false} animate={{ left: Math.min(84, Math.max(16, marker.x / plotWidth * 100)) + '%' }}
             transition={indicator}>
             <span>{formatDate(focused.date, fullOptions)}</span>
-            <strong>{t('Phần ăn đã lưu: {count}', { count: focused.count })}</strong>
+            <strong>{focused.missing && focused.kcal === 0
+              ? t('Chưa đủ dữ liệu kcal')
+              : t('{kcal} kcal', { kcal: focused.kcal }) + (focused.missing ? ' *' : '')}</strong>
           </motion.div>}
         </div>
         <div className="journal-x-axis" aria-hidden="true">{labelPositions.map(index =>
@@ -213,13 +240,14 @@ function JournalChart({ entries, selectedDate, onSelectDate }: Pick<JournalProps
     </div>
     <details className="journal-chart-data">
       <summary><List size={15} aria-hidden /> {t('Xem số liệu từng ngày')}</summary>
-      <div className="journal-data-scroll" tabIndex={0} role="region" aria-label={t('Số liệu nhật ký theo ngày')}>
+      <div className="journal-data-scroll" tabIndex={0} role="region" aria-label={t('Số liệu calories theo ngày')}>
         <table>
-          <thead><tr><th scope="col">{t('Ngày')}</th><th scope="col">{t('Phần ăn đã lưu')}</th></tr></thead>
-          <tbody>{[...series].reverse().map(({ key, date, count }) => <tr key={key}>
+          <thead><tr><th scope="col">{t('Ngày')}</th><th scope="col">{t('Calories (kcal)')}</th></tr></thead>
+          <tbody>{[...series].reverse().map(({ key, date, kcal, missing }) => <tr key={key}>
             <td>{onSelectDate ? <Button className="journal-table-day" variant="quiet" aria-current={key === selectedDate ? 'date' : undefined}
               onClick={() => onSelectDate(key)}><time dateTime={key}>{formatDate(date, fullOptions)}</time></Button>
-              : <time dateTime={key}>{formatDate(date, fullOptions)}</time>}</td><td>{formatNumber(count)}</td>
+              : <time dateTime={key}>{formatDate(date, fullOptions)}</time>}</td>
+            <td>{missing && kcal === 0 ? '—' : formatNumber(kcal) + (missing ? ' *' : '')}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -227,7 +255,7 @@ function JournalChart({ entries, selectedDate, onSelectDate }: Pick<JournalProps
   </Card>
 }
 
-export function Journal({ entries, remove, restore, onView, selectedDate, onSelectDate }: JournalProps) {
+export function Journal({ entries, remove, restore, onView, selectedDate, onSelectDate, resolveLegacy }: JournalProps) {
   const { t, locale, formatDate } = useI18n()
   const copy = mealCopy[locale]
   const [undo, setUndo] = useState<JournalEntry>()
@@ -240,7 +268,7 @@ export function Journal({ entries, remove, restore, onView, selectedDate, onSele
   const sorted = [...filtered].sort((a, b) => b.date.localeCompare(a.date))
 
   return <div className="journal-layout">
-    <JournalChart entries={entries} selectedDate={selectedDate} onSelectDate={onSelectDate} />
+    <JournalChart entries={entries} selectedDate={selectedDate} onSelectDate={onSelectDate} resolveLegacy={resolveLegacy} />
     <Card className="journal-panel journal-log card-inner" id="saved-portions" tabIndex={-1}>
       <div className="journal-head">
         <div><p className="eyebrow">{t('Nhật ký')}</p><h2>{t('Các phần ăn đã lưu')}</h2></div>

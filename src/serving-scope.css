@@ -9,7 +9,8 @@
 
 .serving-scope-entry { display: grid; gap: 3px; }
 .serving-scope-items { display: grid; gap: 2px; margin-inline-start: 13px; border-inline-start: 1px solid var(--line); padding-inline-start: 7px; }
-.serving-scope-option.button { justify-content: space-between; width: 100%; min-height: 42px; padding: 7px 10px; text-align: start; white-space: normal; }
+.serving-scope-option.button { justify-content: space-between; width: 100%; min-height: 42px; padding: 7px 10px; text-align: start; white-space: normal; transition: background-color .16s var(--ease), border-color .16s var(--ease), translate .16s var(--ease); }
+.serving-scope-option.button:hover { translate: 2px 0; }
 .serving-scope-option > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .serving-scope-option > span small { color: var(--muted); }
 .serving-scope-option[aria-pressed="true"] { background: var(--panel); border-color: var(--line-raised); }

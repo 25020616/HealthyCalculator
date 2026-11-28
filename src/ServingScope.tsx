@@ -36,7 +36,7 @@ export function ServingScope({ entries, selected, onSelect, onClose }: Props) {
     <div className="serving-scope-options">
       <Button className="serving-scope-option" variant="quiet" aria-pressed={!selected} onClick={() => onSelect()}>
         <span>
-          <strong>{t('Tất cả khẩu phần')}</strong>
+          <strong>{t('Tổng calo tất cả món')}</strong>
           <small>{t('{count} khẩu phần đã lưu', { count: entries.length })}</small>
         </span>
         {indicator(!selected)}

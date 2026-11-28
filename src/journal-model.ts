@@ -74,6 +74,14 @@ function loadEntries(): JournalEntry[] | null {
   }
 }
 
+export type CalorieSeriesPoint = {
+  key: string
+  date: Date
+  kcal: number
+  count: number
+  missing: boolean
+}
+
 export function buildJournalSeries(entries: readonly JournalEntry[], days: 7 | 30 | 90, end = localDateKey()) {
   const latest = parseDate(end) ?? new Date()
   const counts = new Map<string, number>()
@@ -83,6 +91,38 @@ export function buildJournalSeries(entries: readonly JournalEntry[], days: 7 | 3
     date.setDate(date.getDate() - (days - 1 - index))
     const key = localDateKey(date)
     return { key, date, count: counts.get(key) ?? 0 }
+  })
+}
+
+export function buildCalorieSeries(
+  entries: readonly JournalEntry[],
+  days: 7 | 30 | 90,
+  resolveLegacy?: (entry: JournalEntry) => Nutrients | null,
+  end = localDateKey(),
+): CalorieSeriesPoint[] {
+  const latest = parseDate(end) ?? new Date()
+  const totals = new Map<string, { kcal: number; count: number; missing: boolean }>()
+  for (const entry of entries) {
+    const day = totals.get(entry.date) ?? { kcal: 0, count: 0, missing: false }
+    day.count += 1
+    const snapshot = entry.nutrients ?? resolveLegacy?.(entry)
+    const kcal = snapshot?.kcal
+    if (typeof kcal === 'number' && Number.isFinite(kcal) && kcal >= 0) day.kcal += kcal
+    else day.missing = true
+    totals.set(entry.date, day)
+  }
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(latest.getTime())
+    date.setDate(date.getDate() - (days - 1 - index))
+    const dateKey = localDateKey(date)
+    const day = totals.get(dateKey)
+    return {
+      key: dateKey,
+      date,
+      kcal: day?.kcal ?? 0,
+      count: day?.count ?? 0,
+      missing: day?.missing ?? false,
+    }
   })
 }
 

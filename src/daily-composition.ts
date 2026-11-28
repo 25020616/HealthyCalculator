@@ -2,13 +2,10 @@ import type { Catalog } from './catalog'
 import { foodName } from './food-labels'
 import type { JournalEntry } from './journal-model'
 import { normalize, type Recipe } from './model'
-import { recipePer100g, scaleNutrients, type Nutrients } from './nutrition'
-
-const dailyKeys = ['protein', 'carbs', 'fat', 'fiber'] as const
-type DailyNutrients = Pick<Nutrients, (typeof dailyKeys)[number]>
+import { nutrientKeys, recipePer100g, scaleNutrients, type Nutrients } from './nutrition'
 
 export function summarizeDay(entries: readonly JournalEntry[], date: string, resolveLegacy: (entry: JournalEntry) => Nutrients | null) {
-  const amounts: DailyNutrients = { protein: 0, carbs: 0, fat: 0, fiber: 0 }
+  const amounts: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
   let count = 0
   let missingEntries = 0
   for (const entry of entries) {
@@ -16,7 +13,7 @@ export function summarizeDay(entries: readonly JournalEntry[], date: string, res
     count += 1
     const snapshot = entry.nutrients ?? resolveLegacy(entry)
     if (!snapshot) missingEntries += 1
-    for (const key of dailyKeys) {
+    for (const key of nutrientKeys) {
       const current = amounts[key]
       const next = snapshot?.[key]
       const total = current === null || next == null ? NaN : current + next
@@ -26,7 +23,7 @@ export function summarizeDay(entries: readonly JournalEntry[], date: string, res
   return {
     count,
     missingEntries,
-    incomplete: count > 0 && dailyKeys.some(key => amounts[key] === null),
+    incomplete: count > 0 && nutrientKeys.some(key => amounts[key] === null),
     nutrients: count > 0 ? amounts : null,
   }
 }

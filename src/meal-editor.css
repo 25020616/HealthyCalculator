@@ -166,6 +166,55 @@
 
 .meal-item-editor .portion-fields { gap: 9px; }
 
+.meal-grams-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.meal-grams-field label {
+  color: var(--muted);
+  font-size: .83rem;
+  font-weight: 680;
+}
+
+.meal-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.meal-preset-segmented .segmented-pill-option {
+  min-height: 28px;
+  padding: 2px 9px;
+  font-size: .74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meal-preset-segmented .segmented-pill-active {
+  background: color-mix(in srgb, var(--meal-accent) 22%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--meal-accent) 55%, transparent);
+}
+
+.meal-item-preview {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.meal-item-preview strong {
+  color: var(--meal-accent);
+}
+
+.meal-energy-macros {
+  color: var(--muted);
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .meal-edit-actions {
   display: flex;
   flex-wrap: wrap;
