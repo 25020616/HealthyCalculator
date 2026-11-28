@@ -194,7 +194,7 @@ export function Journal({ entries, remove, restore, onView }: JournalProps) {
 
   return <div className="journal-layout">
     <JournalChart entries={entries} />
-    <Card className="journal-panel journal-log card-inner">
+    <Card className="journal-panel journal-log card-inner" id="saved-portions" tabIndex={-1}>
       <div className="journal-head">
         <div><p className="eyebrow">{t('Nhật ký')}</p><h2>{t('Các phần ăn đã lưu')}</h2></div>
         <span className="panel-icon"><History size={19} aria-hidden /></span>
@@ -208,7 +208,7 @@ export function Journal({ entries, remove, restore, onView }: JournalProps) {
             return <li key={entry.id} data-grouped={!!items || undefined}>
               <span className="journal-log-icon"><EntryIcon size={16} aria-hidden /></span>
               <div className="journal-log-name">
-                {items && entry.nutrients && onView ? <Button variant="quiet" className="journal-meal-open"
+                {onView ? <Button variant="quiet" className="journal-meal-open"
                   aria-label={entry.label + ' · ' + copy.open} title={copy.open} onClick={() => onView(entry)}>
                   <strong>{entry.label}</strong><ArrowUpRight size={14} aria-hidden />
                 </Button> : <strong>{entry.label}</strong>}

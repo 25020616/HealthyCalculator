@@ -1,12 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowUpRight, BookOpen, Calculator, ChevronLeft, ChevronRight, Database, Flame, FlaskConical, Globe2, HardDrive, LayoutDashboard, Leaf, Plus, RefreshCw, Search, Soup, UserRound, Utensils } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Calculator, ChevronLeft, ChevronRight, Database, FlaskConical, Globe2, HardDrive, LayoutDashboard, Leaf, Plus, RefreshCw, Search, Soup, UserRound, Utensils } from 'lucide-react'
 import { fdcFoodUrl, foodSources, nutrientKeys, sources, sumNutrients, type Food, type FoodSource, type NutrientAmount, type Nutrients } from './nutrition'
 import { loadRecipes, normalize, storeRecipes, type Recipe } from './model'
 import { Button, Card, Count, Dialog, Empty, RevealRow, Tabs, cascade, ease, rise, spring, still } from './ui'
 import { Recipes } from './Recipes'
 import { Journal } from './Journal'
-import { localDateKey, useJournal } from './journal-model'
+import { localDateKey, useJournal, type JournalEntry } from './journal-model'
 import { useCatalog, type Catalog } from './catalog'
 import { MealEditor, resolveMealItem, sampleFloss, type MealDraftItem } from './MealEditor'
 import { DailyPlan } from './DailyPlan'
@@ -15,9 +15,11 @@ import { searchFoods } from './food-labels'
 import { AccountDialog, useAccount } from './account'
 import { DataBackup } from './DataBackup'
 import { loadPlan, mergeById, storePlan, type BackupData } from './backup-model'
-import type { DailyPlanItem } from './daily-plan-model'
+import { parseDailyPlanDate, type DailyPlanItem } from './daily-plan-model'
+import { makeLegacyResolver, summarizeDay } from './daily-composition'
 import './catalog.css'
 import './overview-motion.css'
+import './daily-composition.css'
 
 const views = [
   { id: 'calculator', label: 'Tổng quan', icon: <LayoutDashboard size={15} /> },
@@ -28,7 +30,6 @@ const views = [
 ] as const
 type View = (typeof views)[number]['id']
 const readRoute = () => views.find(item => '#/' + item.id === location.hash)?.id ?? 'calculator'
-const starterMeal: MealDraftItem = { id: 'starter-meal', foodId: 'chicken-breast-roasted', grams: 100 }
 const macros = [
   { key: 'protein', label: 'Đạm', color: '#8ae4ba' },
   { key: 'carbs', label: 'Carbohydrate', color: '#a1b8fc' },
@@ -42,8 +43,8 @@ export function App() {
   const [view, setView] = useState<View>(readRoute)
   const [recipes, setRecipes] = useState(loadRecipes)
   const [plan, setPlan] = useState(loadPlan)
-  const [mealItems, setMealItems] = useState([starterMeal])
-  const [compositionId, setCompositionId] = useState<string | null>()
+  const [mealItems, setMealItems] = useState<MealDraftItem[]>([])
+  const [summaryDate, setSummaryDate] = useState(localDateKey)
   const [search, setSearch] = useState(false)
   const [storageFailed, setStorageFailed] = useState(false)
   const [planStorageFailed, setPlanStorageFailed] = useState(false)
@@ -95,12 +96,10 @@ export function App() {
   }
   function updateMealItems(next: MealDraftItem[]) {
     setMealItems(next)
-    setCompositionId(null)
   }
   function selectPortion(foodId: string) {
     const item = { id: crypto.randomUUID(), foodId, grams: 100 }
-    const onlyStarter = mealItems.length === 1 && mealItems[0] === starterMeal
-    updateMealItems(onlyStarter ? [item] : [...mealItems, item])
+    setMealItems(previous => [...previous, item])
     setSearch(false)
     navigate('calculator')
   }
@@ -148,7 +147,7 @@ export function App() {
         <motion.div key={view} className="page-view" variants={cascade} initial={reduced ? false : 'hidden'} animate="visible"
           exit={reduced ? { opacity: 1, transition: { duration: 0 } } : { opacity: 0, scale: .988, y: -8, filter: 'blur(10px)', transition: { duration: .14, ease: 'easeOut' } }}>
           {view === 'calculator' && <CalculatorView items={mealItems} onItemsChange={updateMealItems}
-            compositionId={compositionId} onViewComposition={setCompositionId} recipes={recipes} goRecipes={() => navigate('recipes')}
+            summaryDate={summaryDate} onDateChange={setSummaryDate} recipes={recipes} goRecipes={() => navigate('recipes')}
             journal={journal} catalog={catalog} plan={plan} onPlanChange={savePlan} />}
           {view === 'foods' && <Foods onUse={useFood} catalog={catalog} loading={catalogStatus === 'loading'} />}
           {view === 'recipes' && <>
@@ -189,11 +188,11 @@ function Heading({ label, title, accent, description, actions }: { label: string
   </motion.header>
 }
 
-function CalculatorView({ items, onItemsChange, compositionId, onViewComposition, recipes, goRecipes, journal, catalog, plan, onPlanChange }: {
+function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recipes, goRecipes, journal, catalog, plan, onPlanChange }: {
   items: MealDraftItem[]
   onItemsChange: (items: MealDraftItem[]) => void
-  compositionId: string | null | undefined
-  onViewComposition: (id: string | null) => void
+  summaryDate: string
+  onDateChange: (date: string) => void
   recipes: Recipe[]
   goRecipes: () => void
   journal: ReturnType<typeof useJournal>
@@ -201,9 +200,9 @@ function CalculatorView({ items, onItemsChange, compositionId, onViewComposition
   plan: DailyPlanItem[]
   onPlanChange: (next: DailyPlanItem[]) => void
 }) {
-  const { t, locale, formatDate } = useI18n()
-  const [saveDate, setSaveDate] = useState(localDateKey)
+  const { t, locale, formatDate, formatNumber } = useI18n()
   const [savedId, setSavedId] = useState<string>()
+  const [viewed, setViewed] = useState<JournalEntry>()
   const reduced = useReducedMotion()
   function jumpTo(id: string) {
     const panel = document.getElementById(id)
@@ -214,13 +213,11 @@ function CalculatorView({ items, onItemsChange, compositionId, onViewComposition
   const resolvedItems = items.map(item => resolveMealItem(item, catalog, recipes, locale, t))
   const amounts = resolvedItems.flatMap(item => item.nutrients ? [item.nutrients] : [])
   const draft = amounts.length > 0 && amounts.length === resolvedItems.length ? sumNutrients(amounts) : null
-  const saved = compositionId === undefined
-    ? journal.entries.find(entry => entry.nutrients)
-    : journal.entries.find(entry => entry.id === compositionId && entry.nutrients)
-  const composition = saved?.nutrients ?? draft
-  const savedDate = saved ? formatDate(new Date(saved.date + 'T12:00:00'), { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
-  const caption = saved ? t('Đã lưu · {date}', { date: savedDate })
-    : items.length ? t('Khẩu phần đang chỉnh · {count} món', { count: items.length }) : t('Chọn khẩu phần để xem chi tiết')
+  const resolveLegacy = useMemo(() => makeLegacyResolver(catalog, recipes, sampleFloss), [catalog, recipes])
+  const day = useMemo(() => summarizeDay(journal.entries, summaryDate, resolveLegacy), [journal.entries, summaryDate, resolveLegacy])
+  const dateOptions = { day: '2-digit', month: '2-digit', year: 'numeric' } as const
+  const caption = formatDate(parseDailyPlanDate(summaryDate) ?? new Date(), dateOptions)
+  const viewedNutrients = viewed && (viewed.nutrients ?? resolveLegacy(viewed))
 
   function saveMeal(date: string) {
     if (!draft) return false
@@ -230,9 +227,9 @@ function CalculatorView({ items, onItemsChange, compositionId, onViewComposition
       date,
     })
     if (!entry) return false
-    setSaveDate(date)
+    onDateChange(date)
     setSavedId(entry.id)
-    onViewComposition(entry.id)
+    onItemsChange([])
     return true
   }
 
@@ -242,38 +239,41 @@ function CalculatorView({ items, onItemsChange, compositionId, onViewComposition
         <Button onClick={() => jumpTo('portion-panel')}><Calculator size={16} /> {t('Tính khẩu phần')}</Button>
         <Button variant="primary" onClick={() => jumpTo('daily-portions')}><Plus className="primary-plus" size={17} /> {t('Khẩu phần hôm nay')}</Button>
       </>} />
-    <motion.div className="nutrition-stats" variants={cascade} aria-label={t('Thông tin khẩu phần')}>
-      <Metric lead label="Năng lượng" value={composition?.kcal} unit="kcal" caption={caption} icon={<Flame size={16} />} onOpen={() => jumpTo('portion-panel')} />
-      <Metric label="Đạm" value={composition?.protein} unit="g" caption={caption} color={macros[0].color} onOpen={() => jumpTo('composition-panel')} />
-      <Metric label="Carbohydrate" value={composition?.carbs} unit="g" caption={caption} color={macros[1].color} onOpen={() => jumpTo('composition-panel')} />
-      <Metric label="Chất béo" value={composition?.fat} unit="g" caption={caption} color={macros[2].color} onOpen={() => jumpTo('composition-panel')} />
+    <motion.div className="nutrition-stats" variants={cascade} aria-label={t('Tổng hợp trong ngày')}>
+      <Metric lead label="Khẩu phần đã lưu" value={day.count} caption={caption} icon={<Utensils size={16} />} onOpen={() => jumpTo('saved-portions')} />
+      <Metric label="Đạm" value={day.nutrients?.protein} unit="g" caption={caption} color={macros[0].color} onOpen={() => jumpTo('composition-panel')} />
+      <Metric label="Carbohydrate" value={day.nutrients?.carbs} unit="g" caption={caption} color={macros[1].color} onOpen={() => jumpTo('composition-panel')} />
+      <Metric label="Chất béo" value={day.nutrients?.fat} unit="g" caption={caption} color={macros[2].color} onOpen={() => jumpTo('composition-panel')} />
     </motion.div>
     <section id="daily-portions" className="daily-plan-anchor" tabIndex={-1} aria-label={t('Khẩu phần ăn hằng ngày bạn chọn')}>
-      <DailyPlan catalog={catalog} recipes={recipes} items={plan} onChange={onPlanChange} />
+      <DailyPlan catalog={catalog} recipes={recipes} items={plan} onChange={onPlanChange} date={summaryDate} onDateChange={onDateChange} />
     </section>
-    <Journal entries={journal.entries} remove={journal.remove} restore={journal.restore} onView={entry => {
-      onViewComposition(entry.id)
-      jumpTo('composition-panel')
-    }} />
+    <Journal entries={journal.entries} remove={journal.remove} restore={journal.restore} onView={setViewed} />
     <RevealRow className="calculator-grid">
-      <MealEditor items={resolvedItems} catalog={catalog} recipes={recipes} date={saveDate}
+      <MealEditor items={resolvedItems} catalog={catalog} recipes={recipes} date={summaryDate} energy={draft?.kcal} onDateChange={onDateChange}
         onChange={next => { setSavedId(undefined); onItemsChange(next) }} onSave={saveMeal}
-        savedNotice={Boolean(savedId && saved?.id === savedId)} />
-      <Card className="card-inner chart-card" id="composition-panel" tabIndex={-1} aria-label={t('Thành phần khẩu phần')}>
+        savedNotice={journal.entries.some(entry => entry.id === savedId && entry.date === summaryDate)} />
+      <Card className="card-inner chart-card" id="composition-panel" tabIndex={-1} aria-label={t('Thành phần trong ngày')}>
         <div className="panel-head meal-composition-head">
           <div>
-            <p className="eyebrow">{t('Thành phần khẩu phần')}</p>
+            <p className="eyebrow">{t('Thành phần trong ngày')}</p>
             <h2>{t('Đạm, carb và chất béo')}</h2>
-            <p className="meal-saved-status">{caption}</p>
-            {saved && <p className="meal-composition-label">{saved.label}</p>}
+            <p className="daily-summary-meta">{t('{count} khẩu phần đã lưu · {date}', { count: day.count, date: caption })}</p>
           </div>
           <span className="panel-icon"><FlaskConical size={21} /></span>
         </div>
-        <Composition values={composition} />
-        {saved && <Button variant="quiet" className="note-action" onClick={() => onViewComposition(null)}>{t('Xem khẩu phần đang chỉnh')} <ChevronRight size={15} /></Button>}
-        <p className="chart-foot">{t('Tỷ trọng theo gram của ba nhóm chất trong phần ăn. Chất xơ đã nằm trong tổng carbohydrate. Dấu — chỉ giá trị chưa có dữ liệu.')}</p>
+        {day.count > 0 ? <Composition values={day.nutrients} /> : <Empty title={t('Chưa lưu khẩu phần nào trong ngày này.')} />}
+        {day.incomplete && <p className="daily-summary-warning" role="status">{t('Một số khẩu phần thiếu dữ liệu. Tổng của chất bị thiếu hiện dấu —.')}</p>}
+        {day.count > 0 && <p className="chart-foot">{t('Chất xơ đã nằm trong tổng carbohydrate. Dấu — chỉ giá trị chưa có dữ liệu.')}</p>}
       </Card>
     </RevealRow>
+    {viewed && <Dialog title={t('Thành phần khẩu phần')} onClose={() => setViewed(undefined)}>
+      <p className="daily-summary-meta">{viewed.label} · {formatDate(parseDailyPlanDate(viewed.date) ?? new Date(), dateOptions)}</p>
+      {viewedNutrients ? <>
+        <p className="meal-energy">{t('Năng lượng khẩu phần')} <strong>{viewedNutrients.kcal == null ? '—' : formatNumber(viewedNutrients.kcal)} kcal</strong></p>
+        <Composition values={viewedNutrients} />
+      </> : <Empty title={t('Chưa đủ dữ liệu')} />}
+    </Dialog>}
     <RevealRow>
       <Card className="card-inner helper-card">
         <span className="panel-icon"><Soup size={22} /></span>
@@ -284,19 +284,19 @@ function CalculatorView({ items, onItemsChange, compositionId, onViewComposition
   </>
 }
 
-function Metric({ label, value, unit, lead, color, icon, caption, onOpen }: { label: string; value?: NutrientAmount; unit: string; lead?: boolean; color?: string; icon?: React.ReactNode; caption: string; onOpen: () => void }) {
+function Metric({ label, value, unit, lead, color, icon, caption, onOpen }: { label: string; value?: NutrientAmount; unit?: string; lead?: boolean; color?: string; icon?: React.ReactNode; caption: string; onOpen: () => void }) {
   const { t, formatNumber } = useI18n()
   return <Card className={'metric ' + (lead ? 'metric-lead' : '')}>
     <div className="metric-top">
       <span className="metric-label">{icon ?? <span className="macro-dot" style={{ background: color }} />}{t(label)}</span>
       <Button variant="icon" className="card-expand" onClick={onOpen} aria-label={t('Chi tiết {label}', { label: t(label) })}><ArrowUpRight size={14} /></Button>
     </div>
-    <strong>{value == null ? '—' : <Count value={value} format={formatNumber} />} <small>{unit}</small></strong>
+    <strong>{value == null ? '—' : <Count value={value} format={formatNumber} />}{unit && <> <small>{unit}</small></>}</strong>
     <small className="metric-caption" title={caption}>{caption}</small>
   </Card>
 }
 
-function Composition({ values }: { values: Nutrients | null }) {
+function Composition({ values }: { values: Omit<Nutrients, 'kcal'> | null }) {
   const { t, formatNumber } = useI18n()
   const amountText = (value?: NutrientAmount) => value == null ? '—' : formatNumber(value)
   const [active, setActive] = useState<(typeof macros)[number]['key']>()

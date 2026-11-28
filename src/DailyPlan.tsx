@@ -69,14 +69,15 @@ type DailyPlanProps = {
   recipes: readonly Recipe[]
   items: readonly DailyPlanItem[]
   onChange: (next: DailyPlanItem[]) => void
+  date: string
+  onDateChange: (date: string) => void
 }
 
-export function DailyPlan({ catalog, recipes, items, onChange }: DailyPlanProps) {
+export function DailyPlan({ catalog, recipes, items, onChange, date, onDateChange: setDate }: DailyPlanProps) {
   const { locale, formatDate } = useI18n()
   const copy = strings[locale]
   const reduced = useReducedMotion()
   const id = useId()
-  const [date, setDate] = useState(dailyPlanDate)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [error, setError] = useState<ValidationKey | null>(null)
   const [lastAction, setLastAction] = useState<Extract<PlanCopyKey, 'added' | 'edited' | 'removed' | 'restored'> | null>(null)

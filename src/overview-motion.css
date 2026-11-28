@@ -1,4 +1,4 @@
-.portion-card[id], .chart-card[id], .daily-plan-anchor {
+.portion-card[id], .chart-card[id], .daily-plan-anchor, #saved-portions {
   scroll-margin-top: 160px;
 }
 .portion-log-button { margin-top: 12px; }

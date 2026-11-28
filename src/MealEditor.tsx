@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Check, MoreHorizontal, Pencil, Plus, Trash2, Utensils } from 'lucide-react'
 import type { Catalog } from './catalog'
+import { parseDailyPlanDate } from './daily-plan-model'
 import { FoodPicker } from './FoodPicker'
 import { foodBasis, foodName, useI18n, type Locale, type Translate } from './i18n'
 import { localDateKey } from './journal-model'
 import type { Recipe } from './model'
-import { fdcFoodUrl, recipePer100g, scaleNutrients } from './nutrition'
+import { fdcFoodUrl, recipePer100g, scaleNutrients, type NutrientAmount } from './nutrition'
 import { Button, Card } from './ui'
 import './meal-editor.css'
 
@@ -37,12 +38,14 @@ type Props = {
   catalog: Catalog
   recipes: readonly Recipe[]
   date: string
+  energy?: NutrientAmount
+  onDateChange: (date: string) => void
   onChange: (items: MealDraftItem[]) => void
   onSave: (date: string) => boolean
   savedNotice: boolean
 }
 
-export function MealEditor({ items, catalog, recipes, date, onChange, onSave, savedNotice }: Props) {
+export function MealEditor({ items, catalog, recipes, date, energy, onDateChange, onChange, onSave, savedNotice }: Props) {
   const { t, locale, formatNumber } = useI18n()
   const [draft, setDraft] = useState<ItemDraft>()
   const [openMenu, setOpenMenu] = useState<string>()
@@ -178,9 +181,14 @@ export function MealEditor({ items, catalog, recipes, date, onChange, onSave, sa
         {draft?.id === item.id && renderEditor()}
       </li>)}
     </ul> : !draft && <p className="meal-saved-status">{t('Bấm + Thêm món để bắt đầu khẩu phần.')}</p>}
+    {items.length > 0 && <p className="meal-energy">{t('Năng lượng khẩu phần')} <strong>{energy == null ? '—' : formatNumber(energy)} kcal</strong></p>}
     <form className="meal-save-form" onSubmit={saveMeal}>
-      <label>{t('Ngày ăn')}<input name="date" type="date" lang={locale} max={today} required defaultValue={date}
-        onChange={() => setDateError(false)} aria-invalid={dateError || undefined} /></label>
+      <label>{t('Ngày ăn')}<input name="date" type="date" lang={locale} max={today} required value={date}
+        onChange={event => {
+          const value = event.target.value
+          if (parseDailyPlanDate(value)) onDateChange(value)
+          setDateError(false)
+        }} aria-invalid={dateError || undefined} /></label>
       <Button type="submit" variant="primary" disabled={!items.length || !!draft || items.some(item => !item.nutrients)}><Check size={16} /> {t('Lưu khẩu phần')}</Button>
     </form>
     {dateError && <p className="validation" role="alert">{t('Kiểm tra ngày và khối lượng trước khi lưu.')}</p>}
