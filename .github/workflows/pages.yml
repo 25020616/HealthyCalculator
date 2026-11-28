@@ -1,0 +1,61 @@
+name: Deploy HealthyCalculator to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Stage Pages config without committing keys
+        env:
+          HEALTHY_ACCOUNT_CONFIG: ${{ secrets.HEALTHY_ACCOUNT_CONFIG }}
+          CUSTOM_DOMAIN: healthycalculator.giahuydevtrai.online
+        run: |
+          printf '%s\n' "$CUSTOM_DOMAIN" > dist/CNAME
+          : > dist/.nojekyll
+          if [ -n "$HEALTHY_ACCOUNT_CONFIG" ]; then
+            printf '%s\n' "$HEALTHY_ACCOUNT_CONFIG" > dist/healthy-account-config.json
+          fi
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

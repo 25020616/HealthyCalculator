@@ -17,6 +17,7 @@ export type AccountController = AccountState & {
   busy: boolean
   signUp: (email: string, password: string) => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
+  signInWithGoogle: () => Promise<void>
   resendVerification: () => Promise<void>
   refreshVerification: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
@@ -119,6 +120,19 @@ export function useAccount(): AccountController {
     signIn: (email, password) => run(async ({ auth, authApi }) => {
       await authApi.signInWithEmailAndPassword(auth, email.trim(), password)
     }),
+    signInWithGoogle: () => run(async ({ auth, authApi }) => {
+      const provider = new authApi.GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
+      try {
+        await authApi.signInWithPopup(auth, provider)
+      } catch (error) {
+        if (errorCode(error) === 'auth/popup-blocked') {
+          await authApi.signInWithRedirect(auth, provider)
+          return
+        }
+        throw error
+      }
+    }),
     resendVerification: () => run(async ({ auth, authApi }) => {
       if (!auth.currentUser || auth.currentUser.emailVerified) throw accountError('account/unavailable')
       await authApi.sendEmailVerification(auth.currentUser)
@@ -153,6 +167,8 @@ const en = {
   connect: 'Sign in to access your account on other devices.',
   signIn: 'Sign in',
   signUp: 'Create account',
+  googleSignIn: 'Continue with Google',
+  orDivider: 'or with email',
   reset: 'Reset password',
   submitReset: 'Email me a reset link',
   email: 'Email address',
@@ -188,6 +204,9 @@ const en = {
   disabled: 'Sign-in is unavailable for this account.',
   notVerified: 'Your email is still unverified. Open the verification link, then check again.',
   sendFailure: 'Couldn’t send the email. Try again in a moment.',
+  popupClosed: 'Google sign-in was closed before finishing.',
+  differentCredential: 'This email already uses password sign-in. Sign in with your email and password instead.',
+  unauthorizedDomain: 'This domain is not authorized in Firebase Authentication yet.',
   actionFailure: 'Couldn’t complete that action. Try again in a moment.',
 }
 
@@ -200,6 +219,8 @@ const translations: Record<'vi' | 'en' | 'ja' | 'ko', AccountCopy> = {
     connect: 'Đăng nhập để dùng tài khoản trên các thiết bị khác.',
     signIn: 'Đăng nhập',
     signUp: 'Tạo tài khoản',
+    googleSignIn: 'Tiếp tục với Google',
+    orDivider: 'hoặc dùng email',
     reset: 'Đặt lại mật khẩu',
     submitReset: 'Gửi liên kết qua email',
     email: 'Địa chỉ email',
@@ -235,6 +256,9 @@ const translations: Record<'vi' | 'en' | 'ja' | 'ko', AccountCopy> = {
     disabled: 'Tài khoản này chưa thể đăng nhập.',
     notVerified: 'Email của bạn chưa được xác minh. Hãy mở liên kết xác minh rồi kiểm tra lại.',
     sendFailure: 'Chưa thể gửi email. Hãy thử lại sau giây lát.',
+    popupClosed: 'Bạn đã đóng cửa sổ đăng nhập Google trước khi hoàn tất.',
+    differentCredential: 'Email này đã đăng ký bằng mật khẩu. Hãy đăng nhập bằng Email và mật khẩu.',
+    unauthorizedDomain: 'Tên miền này chưa được thêm vào Authorized domains của Firebase Auth.',
     actionFailure: 'Chưa thể hoàn tất thao tác. Hãy thử lại sau giây lát.',
   },
   ja: {
@@ -242,6 +266,8 @@ const translations: Record<'vi' | 'en' | 'ja' | 'ko', AccountCopy> = {
     connect: 'ほかの端末でも利用するにはログインしてください。',
     signIn: 'ログイン',
     signUp: 'アカウントを作成',
+    googleSignIn: 'Google で続行',
+    orDivider: 'またはメールで',
     reset: 'パスワードを再設定',
     submitReset: '再設定リンクを送信',
     email: 'メールアドレス',
@@ -277,6 +303,9 @@ const translations: Record<'vi' | 'en' | 'ja' | 'ko', AccountCopy> = {
     disabled: 'このアカウントではログインできません。',
     notVerified: 'メールアドレスはまだ確認されていません。確認リンクを開いたあと、もう一度お試しください。',
     sendFailure: 'メールを送信できませんでした。少し時間をおいて再試行してください。',
+    popupClosed: '完了前に Google ログイン画面が閉じられました。',
+    differentCredential: 'このメールアドレスはすでにパスワードで登録されています。メールとパスワードでログインしてください。',
+    unauthorizedDomain: 'このドメインは Firebase Auth の承認済みドメインに登録されていません。',
     actionFailure: '処理を完了できませんでした。少し時間をおいて再試行してください。',
   },
   ko: {
@@ -284,6 +313,8 @@ const translations: Record<'vi' | 'en' | 'ja' | 'ko', AccountCopy> = {
     connect: '다른 기기에서도 계정을 사용하려면 로그인하세요.',
     signIn: '로그인',
     signUp: '계정 만들기',
+    googleSignIn: 'Google로 계속하기',
+    orDivider: '또는 이메일로',
     reset: '비밀번호 재설정',
     submitReset: '재설정 링크 보내기',
     email: '이메일 주소',
@@ -319,6 +350,9 @@ const translations: Record<'vi' | 'en' | 'ja' | 'ko', AccountCopy> = {
     disabled: '이 계정으로는 로그인할 수 없습니다.',
     notVerified: '이메일이 아직 인증되지 않았습니다. 인증 링크를 열고 다시 확인하세요.',
     sendFailure: '이메일을 보내지 못했습니다. 잠시 후 다시 시도하세요.',
+    popupClosed: '완료되기 전에 Google 로그인 창이 닫혔습니다.',
+    differentCredential: '이 이메일은 이미 비밀번호로 가입되어 있습니다. 이메일과 비밀번호로 로그인하세요.',
+    unauthorizedDomain: '이 도메인은 아직 Firebase Auth 승인 도메인에 추가되지 않았습니다.',
     actionFailure: '작업을 완료하지 못했습니다. 잠시 후 다시 시도하세요.',
   },
 }
@@ -328,12 +362,16 @@ type Feedback = { kind: 'success' | 'error'; key: keyof AccountCopy }
 const errors: Record<string, keyof AccountCopy> = {
   'account/email-send-failed': 'sendFailure',
   'account/email-not-verified': 'notVerified',
+  'auth/account-exists-with-different-credential': 'differentCredential',
+  'auth/cancelled-popup-request': 'popupClosed',
   'auth/email-already-in-use': 'emailUnavailable',
   'auth/invalid-credential': 'invalidLogin',
   'auth/invalid-email': 'invalidEmail',
   'auth/network-request-failed': 'network',
   'auth/password-does-not-meet-requirements': 'weakPassword',
+  'auth/popup-closed-by-user': 'popupClosed',
   'auth/too-many-requests': 'tooManyRequests',
+  'auth/unauthorized-domain': 'unauthorizedDomain',
   'auth/user-disabled': 'disabled',
   'auth/user-not-found': 'invalidLogin',
   'auth/weak-password': 'weakPassword',
@@ -465,6 +503,18 @@ function AccountPanel({ account, onClose }: { account: AccountController; onClos
         </>}
         {account.status === 'signed-out' && <>
           <p className="account-help">{mode === 'reset' ? copy.resetDetail : copy.connect}</p>
+          {mode !== 'reset' && <>
+            <Button className="account-google-btn" disabled={account.busy} onClick={() => void perform(account.signInWithGoogle)}>
+              <svg className="account-google-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.56-5.15 3.56-8.66Z" />
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3.01c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24Z" />
+                <path fill="#FBBC05" d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.8.14-1.57.38-2.29V6.61H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1Z" />
+                <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76Z" />
+              </svg>
+              <span>{copy.googleSignIn}</span>
+            </Button>
+            <div className="account-divider" aria-hidden="true"><span>{copy.orDivider}</span></div>
+          </>}
           <form className="account-form" onSubmit={handleSubmit}>
             <label className="account-field">
               <span>{copy.email}</span>

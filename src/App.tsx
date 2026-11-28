@@ -137,7 +137,11 @@ export function App() {
               ]}
             />
           </div>
-          <Button variant="quiet" className="chrome-account" aria-label={t('Tài khoản')} onClick={() => setAccountOpen(true)}><UserRound size={17} /><span>{t('Tài khoản')}</span></Button>
+          <Button variant="quiet" className="chrome-account" aria-label={t('Tài khoản')} onClick={() => setAccountOpen(true)}>
+            <UserRound size={17} />
+            <span>{account.status === 'signed-in' ? (account.email?.split('@')[0] || t('Tài khoản')) : t('Tài khoản')}</span>
+            {account.status === 'signed-in' && <span className="account-online-dot" aria-hidden="true" />}
+          </Button>
         </motion.div>
       </div>
       <motion.div className="chrome-bottom" {...boot(.20)}>

@@ -161,6 +161,39 @@
   animation: account-spin .9s linear infinite;
 }
 
+.account-google-btn.button {
+  width: 100%;
+  min-height: 43px;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--panel) 85%, var(--surface));
+  border-color: var(--line-raised);
+}
+
+.account-google-btn.button:hover {
+  background: #202a42;
+}
+
+.account-google-icon {
+  flex: none;
+}
+
+.account-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--quiet);
+  font-size: .74rem;
+}
+
+.account-divider::before,
+.account-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
 @keyframes account-spin {
   to { transform: rotate(360deg); }
 }

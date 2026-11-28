@@ -8,6 +8,7 @@
 .language-select .glass-select-trigger { min-width: 118px; min-height: 36px; padding: 4px 10px; font-size: .78rem; border-radius: 10px; }
 .language-select .glass-select-menu { min-width: 152px; }
 .chrome-account { min-height: 36px; }
+.account-online-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #8ae4ba; box-shadow: 0 0 0 3px #8ae4ba2a; }
 .brand small { text-transform: uppercase; }
 .balance-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .balance-parts > div { padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
