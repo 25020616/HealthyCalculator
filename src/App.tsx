@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowUpRight, BookOpen, Calculator, ChevronLeft, ChevronRight, Database, FlaskConical, Globe2, HardDrive, LayoutDashboard, Leaf, Plus, RefreshCw, Search, Soup, UserRound, Utensils } from 'lucide-react'
+import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Database, Flame, FlaskConical, Globe2, HardDrive, History, LayoutDashboard, Leaf, Plus, RefreshCw, Search, Soup, UserRound, Utensils } from 'lucide-react'
 import { fdcFoodUrl, foodSources, nutrientKeys, sources, sumNutrients, type Food, type FoodSource, type NutrientAmount, type Nutrients } from './nutrition'
 import { loadRecipes, normalize, storeRecipes, type Recipe } from './model'
 import { Button, Card, Count, Dialog, Empty, RevealRow, Tabs, cascade, ease, rise, spring, still } from './ui'
@@ -9,7 +9,7 @@ import { Journal } from './Journal'
 import { localDateKey, useJournal, type JournalEntry } from './journal-model'
 import { useCatalog, type Catalog } from './catalog'
 import { MealEditor, resolveMealItem, sampleFloss, type MealDraftItem } from './MealEditor'
-import { DailyPlan } from './DailyPlan'
+import { SummaryDatePicker } from './SummaryDatePicker'
 import { foodBasis, foodName, useI18n, type Locale } from './i18n'
 import { searchFoods } from './food-labels'
 import { AccountDialog, useAccount } from './account'
@@ -148,7 +148,7 @@ export function App() {
           exit={reduced ? { opacity: 1, transition: { duration: 0 } } : { opacity: 0, scale: .988, y: -8, filter: 'blur(10px)', transition: { duration: .14, ease: 'easeOut' } }}>
           {view === 'calculator' && <CalculatorView items={mealItems} onItemsChange={updateMealItems}
             summaryDate={summaryDate} onDateChange={setSummaryDate} recipes={recipes} goRecipes={() => navigate('recipes')}
-            journal={journal} catalog={catalog} plan={plan} onPlanChange={savePlan} />}
+            journal={journal} catalog={catalog} />}
           {view === 'foods' && <Foods onUse={useFood} catalog={catalog} loading={catalogStatus === 'loading'} />}
           {view === 'recipes' && <>
             <Heading label="Công thức của tôi" title="Cân theo" accent="cách bạn làm." description="Lưu lượng nguyên liệu và khối lượng thành phẩm để dùng lại mỗi lần cân khẩu phần." />
@@ -188,7 +188,7 @@ function Heading({ label, title, accent, description, actions }: { label: string
   </motion.header>
 }
 
-function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recipes, goRecipes, journal, catalog, plan, onPlanChange }: {
+function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recipes, goRecipes, journal, catalog }: {
   items: MealDraftItem[]
   onItemsChange: (items: MealDraftItem[]) => void
   summaryDate: string
@@ -197,16 +197,14 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
   goRecipes: () => void
   journal: ReturnType<typeof useJournal>
   catalog: Catalog
-  plan: DailyPlanItem[]
-  onPlanChange: (next: DailyPlanItem[]) => void
 }) {
   const { t, locale, formatDate, formatNumber } = useI18n()
   const [savedId, setSavedId] = useState<string>()
   const [viewed, setViewed] = useState<JournalEntry>()
   const reduced = useReducedMotion()
-  function jumpTo(id: string) {
+  function jumpTo(id: string, focusId = id) {
     const panel = document.getElementById(id)
-    panel?.focus({ preventScroll: true })
+    document.getElementById(focusId)?.focus({ preventScroll: true })
     panel?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
   }
 
@@ -215,6 +213,8 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
   const draft = amounts.length > 0 && amounts.length === resolvedItems.length ? sumNutrients(amounts) : null
   const resolveLegacy = useMemo(() => makeLegacyResolver(catalog, recipes, sampleFloss), [catalog, recipes])
   const day = useMemo(() => summarizeDay(journal.entries, summaryDate, resolveLegacy), [journal.entries, summaryDate, resolveLegacy])
+  const latest = journal.entries.find(entry => entry.date === summaryDate)
+  const latestServing = latest && (latest.nutrients ?? resolveLegacy(latest))
   const dateOptions = { day: '2-digit', month: '2-digit', year: 'numeric' } as const
   const caption = formatDate(parseDailyPlanDate(summaryDate) ?? new Date(), dateOptions)
   const viewedNutrients = viewed && (viewed.nutrients ?? resolveLegacy(viewed))
@@ -236,19 +236,19 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
   return <>
     <Heading label="Tổng quan dinh dưỡng" title="Bữa ăn của bạn," accent="tính theo gram." description="Tính dinh dưỡng theo khẩu phần và xem lại những món bạn đã lưu."
       actions={<>
-        <Button onClick={() => jumpTo('portion-panel')}><Calculator size={16} /> {t('Tính khẩu phần')}</Button>
-        <Button variant="primary" onClick={() => jumpTo('daily-portions')}><Plus className="primary-plus" size={17} /> {t('Khẩu phần hôm nay')}</Button>
+        <SummaryDatePicker date={summaryDate} onChange={onDateChange} />
+        <Button onClick={() => jumpTo('saved-portions')}><History size={16} /> {t('Xem nhật ký')}</Button>
+        <Button variant="primary" onClick={() => jumpTo('portion-panel', 'new-serving-food')}><Plus className="primary-plus" size={17} /> {t('Soạn khẩu phần')}</Button>
       </>} />
     <motion.div className="nutrition-stats" variants={cascade} aria-label={t('Tổng hợp trong ngày')}>
-      <Metric lead label="Khẩu phần đã lưu" value={day.count} caption={caption} icon={<Utensils size={16} />} onOpen={() => jumpTo('saved-portions')} />
+      <Metric lead label="Calo khẩu phần gần nhất" value={latestServing?.kcal} unit="kcal" caption={latest?.label ?? t('Chưa lưu khẩu phần nào trong ngày này.')}
+        icon={<Flame size={16} />} onOpen={() => latest ? setViewed(latest) : jumpTo('portion-panel')} />
       <Metric label="Đạm" value={day.nutrients?.protein} unit="g" caption={caption} color={macros[0].color} onOpen={() => jumpTo('composition-panel')} />
       <Metric label="Carbohydrate" value={day.nutrients?.carbs} unit="g" caption={caption} color={macros[1].color} onOpen={() => jumpTo('composition-panel')} />
       <Metric label="Chất béo" value={day.nutrients?.fat} unit="g" caption={caption} color={macros[2].color} onOpen={() => jumpTo('composition-panel')} />
     </motion.div>
-    <section id="daily-portions" className="daily-plan-anchor" tabIndex={-1} aria-label={t('Khẩu phần ăn hằng ngày bạn chọn')}>
-      <DailyPlan catalog={catalog} recipes={recipes} items={plan} onChange={onPlanChange} date={summaryDate} onDateChange={onDateChange} />
-    </section>
-    <Journal entries={journal.entries} remove={journal.remove} restore={journal.restore} onView={setViewed} />
+    <Journal entries={journal.entries} selectedDate={summaryDate} onSelectDate={onDateChange}
+      remove={journal.remove} restore={journal.restore} onView={setViewed} />
     <RevealRow className="calculator-grid">
       <MealEditor items={resolvedItems} catalog={catalog} recipes={recipes} date={summaryDate} energy={draft?.kcal} onDateChange={onDateChange}
         onChange={next => { setSavedId(undefined); onItemsChange(next) }} onSave={saveMeal}

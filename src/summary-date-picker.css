@@ -1,0 +1,73 @@
+.hero-actions:has(.summary-date-picker) {
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
+}
+
+.summary-date-picker {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.summary-date-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 8.45rem) auto auto;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+.summary-date-step {
+  min-width: 32px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  color: var(--muted);
+}
+
+.summary-date-step[aria-disabled="true"] {
+  color: var(--quiet);
+  cursor: default;
+  opacity: .58;
+}
+
+.summary-date-step[aria-disabled="true"]:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.summary-date-controls input {
+  min-height: 34px;
+  min-width: 0;
+  width: 100%;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-size: .77rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-date-controls input[aria-invalid="true"] { border-color: #e5a98b; }
+
+.summary-date-today {
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 9px;
+  font-size: .77rem;
+}
+
+.summary-date-error {
+  margin: 0;
+  color: #f6c6a1;
+  font-size: .75rem;
+  line-height: 1.4;
+}
+
+@media (pointer: coarse) {
+  .summary-date-controls :is(.button, input) { min-height: 44px; }
+  .summary-date-step { min-width: 44px; }
+}

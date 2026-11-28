@@ -112,8 +112,10 @@
   touch-action: pan-y;
 }
 .journal-plot > svg { display: block; width: 100%; height: 100%; }
+.journal-plot[data-date-select] { cursor: crosshair; }
 .journal-gridline { stroke: var(--journal-track); stroke-width: 1; }
 .journal-curve { fill: none; stroke: var(--journal-line); stroke-width: 2.6; stroke-linecap: round; }
+.journal-selected-day { stroke: #a9bfff64; stroke-width: 1.25; }
 .journal-crosshair { stroke: #b5c6f486; stroke-width: 1.15; stroke-dasharray: 4 5; }
 .journal-marker { fill: #d6e1ff; stroke: #151d35; stroke-width: 2; }
 .journal-x-axis {
@@ -184,6 +186,19 @@
 .journal-data-scroll :is(th, td) { padding: 6px; border-bottom: 1px solid var(--line); text-align: start; }
 .journal-data-scroll :is(th, td):last-child { text-align: end; }
 .journal-data-scroll thead { position: sticky; top: 0; background: var(--surface); }
+.journal-table-day.button { min-height: 31px; padding-inline: 6px; color: var(--muted); font-size: inherit; }
+.journal-table-day[aria-current="date"] { color: var(--ink); border-color: var(--line); background: var(--panel); }
+.journal-log-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+.journal-log-filter .journal-ranges { max-width: 100%; }
+.journal-log-filter .button { min-width: 0; white-space: normal; }
+.journal-log-filter time, .journal-log-empty-day { color: var(--muted); font-size: .77rem; }
+.journal-log-empty-day { margin: 2px 0 0; padding: 11px 0 3px; border-top: 1px solid var(--line); line-height: 1.55; }
 .journal-log-list { margin: 0; padding: 0; list-style: none; }
 .journal-log-list > li {
   display: grid;

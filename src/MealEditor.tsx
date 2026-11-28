@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { ArrowUpRight, Check, MoreHorizontal, Pencil, Plus, Trash2, Utensils } from 'lucide-react'
+import { ArrowUpRight, Check, MoreHorizontal, Pencil, Plus, Trash2, Undo2, Utensils } from 'lucide-react'
 import type { Catalog } from './catalog'
 import { parseDailyPlanDate } from './daily-plan-model'
 import { FoodPicker } from './FoodPicker'
@@ -51,6 +51,7 @@ export function MealEditor({ items, catalog, recipes, date, energy, onDateChange
   const [openMenu, setOpenMenu] = useState<string>()
   const [validation, setValidation] = useState('')
   const [dateError, setDateError] = useState(false)
+  const [removed, setRemoved] = useState<{ item: MealDraftItem; index: number }>()
   const addButton = useRef<HTMLButtonElement>(null)
   const editorStart = useRef<HTMLHeadingElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -111,14 +112,27 @@ export function MealEditor({ items, catalog, recipes, date, energy, onDateChange
 
   function removeItem(item: ResolvedItem) {
     setOpenMenu(undefined)
+    const { id, foodId, grams } = item
+    setRemoved({ item: { id, foodId, grams }, index: items.findIndex(value => value.id === id) })
     onChange(items.filter(value => value.id !== item.id))
+    addButton.current?.focus()
+  }
+
+  function undoRemoval() {
+    if (!removed) return
+    const next: MealDraftItem[] = [...items]
+    next.splice(removed.index, 0, removed.item)
+    onChange(next)
+    setRemoved(undefined)
     addButton.current?.focus()
   }
 
   function saveMeal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = new FormData(event.currentTarget).get('date')
-    setDateError(typeof value !== 'string' || !onSave(value))
+    const saved = typeof value === 'string' && onSave(value)
+    setDateError(!saved)
+    if (saved) setRemoved(undefined)
   }
 
   function renderEditor() {
@@ -144,7 +158,7 @@ export function MealEditor({ items, catalog, recipes, date, energy, onDateChange
   return <Card className="card-inner portion-card meal-editor" id="portion-panel" tabIndex={-1} aria-label={t('Thực phẩm và khối lượng')}>
     <div className="panel-head meal-head">
       <div><p className="eyebrow">{t('Máy tính khẩu phần')}</p><h2>{t('Thực phẩm và khối lượng')}</h2></div>
-      <Button ref={addButton} variant="primary" className="meal-add" disabled={!!draft} onClick={() => openEditor()}>
+      <Button ref={addButton} id="new-serving-food" variant="primary" className="meal-add" disabled={!!draft} onClick={() => openEditor()}>
         <Plus className="primary-plus" size={17} aria-hidden /> {t('Thêm món')}
       </Button>
     </div>
@@ -181,6 +195,10 @@ export function MealEditor({ items, catalog, recipes, date, energy, onDateChange
         {draft?.id === item.id && renderEditor()}
       </li>)}
     </ul> : !draft && <p className="meal-saved-status">{t('Bấm + Thêm món để bắt đầu khẩu phần.')}</p>}
+    {removed && <div className="meal-undo">
+      <span role="status">{t('Đã xóa món khỏi khẩu phần.')}</span>
+      <Button variant="quiet" onClick={undoRemoval}><Undo2 size={15} />{t('Hoàn tác')}</Button>
+    </div>}
     {items.length > 0 && <p className="meal-energy">{t('Năng lượng khẩu phần')} <strong>{energy == null ? '—' : formatNumber(energy)} kcal</strong></p>}
     <form className="meal-save-form" onSubmit={saveMeal}>
       <label>{t('Ngày ăn')}<input name="date" type="date" lang={locale} max={today} required value={date}
