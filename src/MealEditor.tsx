@@ -26,7 +26,7 @@ export function resolveMealItem(item: MealDraftItem, catalog: Catalog, recipes: 
   const sample = item.foodId === sampleKey
   const recipe = sample ? sampleFloss : item.foodId.startsWith('recipe:') ? recipes.find(record => record.id === item.foodId.slice(7)) : undefined
   const label = food ? foodName(food, locale) : sample ? t(sampleFloss.name) : recipe?.name ?? t('Chọn một thực phẩm')
-  const details = food ? foodBasis(food, t) : t(sample
+  const details = food ? foodBasis(food, t, locale) : t(sample
     ? 'Mẫu minh họa: 300 g ức gà đã nướng cho 100 g ruốc. Tỷ lệ 3 g/g là ví dụ và có thể khác tùy cách làm.'
     : recipe ? 'Ước tính từ nguyên liệu bạn khai báo và khối lượng món sau chế biến.' : 'Chưa có dữ liệu cho toàn bộ nguyên liệu của mục này.')
   const per100 = food?.nutrients ?? (recipe ? recipePer100g(recipe.ingredients, recipe.yieldGrams, catalog.byId) : null)

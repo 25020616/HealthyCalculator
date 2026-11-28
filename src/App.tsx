@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Database, Flame, FlaskConical, Globe2, HardDrive, History, LayoutDashboard, Leaf, Plus, RefreshCw, Search, Soup, UserRound, Utensils } from 'lucide-react'
+import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Database, Flame, FlaskConical, Globe2, HardDrive, History, LayoutDashboard, Leaf, MoreHorizontal, Plus, RefreshCw, Search, Soup, UserRound, Utensils } from 'lucide-react'
 import { fdcFoodUrl, foodSources, nutrientKeys, sources, sumNutrients, type Food, type FoodSource, type NutrientAmount, type Nutrients } from './nutrition'
 import { loadRecipes, normalize, storeRecipes, type Recipe } from './model'
 import { Button, Card, Count, Dialog, Empty, RevealRow, Tabs, cascade, ease, rise, spring, still } from './ui'
@@ -10,6 +10,7 @@ import { localDateKey, useJournal, type JournalEntry } from './journal-model'
 import { useCatalog, type Catalog } from './catalog'
 import { MealEditor, resolveMealItem, sampleFloss, type MealDraftItem } from './MealEditor'
 import { SummaryDatePicker } from './SummaryDatePicker'
+import { getSelectedServing, ServingScope, type ServingSelection } from './ServingScope'
 import { foodBasis, foodName, useI18n, type Locale } from './i18n'
 import { searchFoods } from './food-labels'
 import { AccountDialog, useAccount } from './account'
@@ -201,6 +202,8 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
   const { t, locale, formatDate, formatNumber } = useI18n()
   const [savedId, setSavedId] = useState<string>()
   const [viewed, setViewed] = useState<JournalEntry>()
+  const [scopeOpen, setScopeOpen] = useState(false)
+  const [selection, setSelection] = useState<ServingSelection>()
   const reduced = useReducedMotion()
   function jumpTo(id: string, focusId = id) {
     const panel = document.getElementById(id)
@@ -213,21 +216,30 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
   const draft = amounts.length > 0 && amounts.length === resolvedItems.length ? sumNutrients(amounts) : null
   const resolveLegacy = useMemo(() => makeLegacyResolver(catalog, recipes, sampleFloss), [catalog, recipes])
   const day = useMemo(() => summarizeDay(journal.entries, summaryDate, resolveLegacy), [journal.entries, summaryDate, resolveLegacy])
-  const latest = journal.entries.find(entry => entry.date === summaryDate)
-  const latestServing = latest && (latest.nutrients ?? resolveLegacy(latest))
+  const entriesForDay = useMemo(() => journal.entries.filter(entry => entry.date === summaryDate), [journal.entries, summaryDate])
+  const selectedEntry = selection && entriesForDay.find(entry => entry.id === selection.entryId)
+  const serving = selectedEntry && getSelectedServing(selectedEntry, selection?.itemIndex, resolveLegacy)
   const dateOptions = { day: '2-digit', month: '2-digit', year: 'numeric' } as const
   const caption = formatDate(parseDailyPlanDate(summaryDate) ?? new Date(), dateOptions)
+  const scopeCaption = serving ? serving.label + ' · ' + formatNumber(serving.grams) + ' g' : caption
+  const displayed = serving ? serving.values : day.nutrients
   const viewedNutrients = viewed && (viewed.nutrients ?? resolveLegacy(viewed))
+
+  function changeDate(date: string) {
+    if (date !== summaryDate) setSelection(undefined)
+    onDateChange(date)
+  }
 
   function saveMeal(date: string) {
     if (!draft) return false
     const entry = journal.addMeal({
-      items: resolvedItems.map(({ label, grams }) => ({ label, grams })),
+      items: resolvedItems.map(({ label, grams, nutrients }) => ({ label, grams, nutrients: nutrients ?? undefined })),
       nutrients: draft,
       date,
     })
     if (!entry) return false
-    onDateChange(date)
+    changeDate(date)
+    setSelection(undefined)
     setSavedId(entry.id)
     onItemsChange([])
     return true
@@ -236,37 +248,44 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
   return <>
     <Heading label="Tổng quan dinh dưỡng" title="Bữa ăn của bạn," accent="tính theo gram." description="Tính dinh dưỡng theo khẩu phần và xem lại những món bạn đã lưu."
       actions={<>
-        <SummaryDatePicker date={summaryDate} onChange={onDateChange} />
+        <SummaryDatePicker date={summaryDate} onChange={changeDate} />
         <Button onClick={() => jumpTo('saved-portions')}><History size={16} /> {t('Xem nhật ký')}</Button>
         <Button variant="primary" onClick={() => jumpTo('portion-panel', 'new-serving-food')}><Plus className="primary-plus" size={17} /> {t('Soạn khẩu phần')}</Button>
       </>} />
-    <motion.div className="nutrition-stats" variants={cascade} aria-label={t('Tổng hợp trong ngày')}>
-      <Metric lead label="Calo khẩu phần gần nhất" value={latestServing?.kcal} unit="kcal" caption={latest?.label ?? t('Chưa lưu khẩu phần nào trong ngày này.')}
-        icon={<Flame size={16} />} onOpen={() => latest ? setViewed(latest) : jumpTo('portion-panel')} />
-      <Metric label="Đạm" value={day.nutrients?.protein} unit="g" caption={caption} color={macros[0].color} onOpen={() => jumpTo('composition-panel')} />
-      <Metric label="Carbohydrate" value={day.nutrients?.carbs} unit="g" caption={caption} color={macros[1].color} onOpen={() => jumpTo('composition-panel')} />
-      <Metric label="Chất béo" value={day.nutrients?.fat} unit="g" caption={caption} color={macros[2].color} onOpen={() => jumpTo('composition-panel')} />
+    <motion.div className="nutrition-stats" variants={cascade} aria-label={t(serving ? 'Thông tin khẩu phần' : 'Tổng hợp trong ngày')}>
+      <Metric lead label={serving ? 'Calo khẩu phần' : 'Tất cả khẩu phần'} value={serving ? serving.values?.kcal : day.count}
+        unit={serving ? 'kcal' : undefined} caption={scopeCaption}
+        icon={serving ? <Flame size={16} /> : <Utensils size={16} />}
+        switcher onOpen={() => setScopeOpen(true)} />
+      <Metric label="Đạm" value={displayed?.protein} unit="g" caption={scopeCaption} color={macros[0].color} onOpen={() => jumpTo('composition-panel')} />
+      <Metric label="Carbohydrate" value={displayed?.carbs} unit="g" caption={scopeCaption} color={macros[1].color} onOpen={() => jumpTo('composition-panel')} />
+      <Metric label="Chất béo" value={displayed?.fat} unit="g" caption={scopeCaption} color={macros[2].color} onOpen={() => jumpTo('composition-panel')} />
     </motion.div>
-    <Journal entries={journal.entries} selectedDate={summaryDate} onSelectDate={onDateChange}
+    <Journal entries={journal.entries} selectedDate={summaryDate} onSelectDate={changeDate}
       remove={journal.remove} restore={journal.restore} onView={setViewed} />
     <RevealRow className="calculator-grid">
-      <MealEditor items={resolvedItems} catalog={catalog} recipes={recipes} date={summaryDate} energy={draft?.kcal} onDateChange={onDateChange}
+      <MealEditor items={resolvedItems} catalog={catalog} recipes={recipes} date={summaryDate} energy={draft?.kcal} onDateChange={changeDate}
         onChange={next => { setSavedId(undefined); onItemsChange(next) }} onSave={saveMeal}
         savedNotice={journal.entries.some(entry => entry.id === savedId && entry.date === summaryDate)} />
-      <Card className="card-inner chart-card" id="composition-panel" tabIndex={-1} aria-label={t('Thành phần trong ngày')}>
+      <Card className="card-inner chart-card" id="composition-panel" tabIndex={-1} aria-label={t(serving ? 'Thành phần khẩu phần' : 'Thành phần trong ngày')}>
         <div className="panel-head meal-composition-head">
           <div>
-            <p className="eyebrow">{t('Thành phần trong ngày')}</p>
+            <p className="eyebrow">{t(serving ? 'Thành phần khẩu phần' : 'Thành phần trong ngày')}</p>
             <h2>{t('Đạm, carb và chất béo')}</h2>
-            <p className="daily-summary-meta">{t('{count} khẩu phần đã lưu · {date}', { count: day.count, date: caption })}</p>
+            <p className="daily-summary-meta">{serving ? scopeCaption : t('{count} khẩu phần đã lưu · {date}', { count: day.count, date: caption })}</p>
           </div>
           <span className="panel-icon"><FlaskConical size={21} /></span>
         </div>
-        {day.count > 0 ? <Composition values={day.nutrients} /> : <Empty title={t('Chưa lưu khẩu phần nào trong ngày này.')} />}
-        {day.incomplete && <p className="daily-summary-warning" role="status">{t('Một số khẩu phần thiếu dữ liệu. Tổng của chất bị thiếu hiện dấu —.')}</p>}
+        {day.count > 0 ? <Composition key={selectedEntry ? selectedEntry.id + ':' + selection?.itemIndex : summaryDate} values={displayed} /> : <Empty title={t('Chưa lưu khẩu phần nào trong ngày này.')} />}
+        {serving?.estimated && serving.values && <p className="daily-summary-meta">{t('Mục cũ được ước tính từ dữ liệu hiện tại.')}</p>}
+        {!serving && day.incomplete && <p className="daily-summary-warning" role="status">{t('Một số khẩu phần thiếu dữ liệu. Tổng của chất bị thiếu hiện dấu —.')}</p>}
         {day.count > 0 && <p className="chart-foot">{t('Chất xơ đã nằm trong tổng carbohydrate. Dấu — chỉ giá trị chưa có dữ liệu.')}</p>}
       </Card>
     </RevealRow>
+    {scopeOpen && <ServingScope entries={entriesForDay} selected={serving ? selection : undefined} onClose={() => setScopeOpen(false)} onSelect={next => {
+      setSelection(next)
+      setScopeOpen(false)
+    }} />}
     {viewed && <Dialog title={t('Thành phần khẩu phần')} onClose={() => setViewed(undefined)}>
       <p className="daily-summary-meta">{viewed.label} · {formatDate(parseDailyPlanDate(viewed.date) ?? new Date(), dateOptions)}</p>
       {viewedNutrients ? <>
@@ -284,12 +303,15 @@ function CalculatorView({ items, onItemsChange, summaryDate, onDateChange, recip
   </>
 }
 
-function Metric({ label, value, unit, lead, color, icon, caption, onOpen }: { label: string; value?: NutrientAmount; unit?: string; lead?: boolean; color?: string; icon?: React.ReactNode; caption: string; onOpen: () => void }) {
+function Metric({ label, value, unit, lead, color, icon, caption, switcher, onOpen }: { label: string; value?: NutrientAmount; unit?: string; lead?: boolean; color?: string; icon?: React.ReactNode; caption: string; switcher?: boolean; onOpen: () => void }) {
   const { t, formatNumber } = useI18n()
   return <Card className={'metric ' + (lead ? 'metric-lead' : '')}>
     <div className="metric-top">
       <span className="metric-label">{icon ?? <span className="macro-dot" style={{ background: color }} />}{t(label)}</span>
-      <Button variant="icon" className="card-expand" onClick={onOpen} aria-label={t('Chi tiết {label}', { label: t(label) })}><ArrowUpRight size={14} /></Button>
+      <Button variant="icon" className="card-expand" onClick={onOpen} aria-haspopup={switcher ? 'dialog' : undefined}
+        aria-label={switcher ? t('Chọn khẩu phần để xem') : t('Chi tiết {label}', { label: t(label) })}>
+        {switcher ? <MoreHorizontal size={17} /> : <ArrowUpRight size={14} />}
+      </Button>
     </div>
     <strong>{value == null ? '—' : <Count value={value} format={formatNumber} />}{unit && <> <small>{unit}</small></>}</strong>
     <small className="metric-caption" title={caption}>{caption}</small>
@@ -370,7 +392,7 @@ function Foods({ onUse, catalog, loading }: { onUse: (food: Food) => void; catal
           <p className="catalog-muted">{loading ? t('Đang tải toàn bộ kho USDA…') : t('{count} hồ sơ trong kho · Dấu — chỉ trường thiếu dữ liệu.', { count: catalog.foods.length })}</p>
         </div>
         <div className="catalog-filters">
-          <label className="search-field"><Search size={17} /><input type="search" aria-label={t('Lọc thực phẩm')} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t('Ví dụ: phở, đậu phụ, salmon')} /></label>
+          <label className="search-field"><Search size={17} /><input type="search" aria-label={t('Lọc thực phẩm')} value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t('Ví dụ: trứng luộc, cá hồi nướng')} /></label>
           <label><span className="sr-only">{t('Bộ dữ liệu')}</span>
             <select value={source} onChange={event => { setSource(event.target.value as FoodSource | 'all'); setPage(0) }}>
               <option value="all">{t('Tất cả nguồn')}</option>
@@ -382,7 +404,7 @@ function Foods({ onUse, catalog, loading }: { onUse: (food: Food) => void; catal
       {visible.length ? <div className="table-wrap"><table>
         <thead><tr>{['Thực phẩm', 'kcal', 'Đạm (g)', 'Carb (g)', 'Béo (g)', 'Xơ (g)', 'Nguồn'].map(label => <th key={label} scope="col">{t(label)}</th>)}<th scope="col"><span className="sr-only">{t('Thao tác')}</span></th></tr></thead>
         <tbody>{visible.map(food => <tr key={food.id}>
-          <th scope="row"><strong>{foodName(food, locale)}</strong>{food.vi !== food.name && <small>{foodBasis(food, t)}</small>}</th>
+          <th scope="row"><strong>{foodName(food, locale)}</strong>{(locale === 'vi' || food.vi !== food.name) && <small>{foodBasis(food, t, locale)}</small>}</th>
           {nutrientKeys.map(key => {
             const value = food.nutrients[key]
             return <td key={key}>{value === null ? '—' : formatNumber(value)}</td>
@@ -452,11 +474,11 @@ function QuickSearch({ recipes, catalog, loading, onClose, onFood, onRecipe, onF
   const results = [
     ...(normalize(sampleFloss.name + ' ' + sampleName).includes(term) ? [{ id: 'floss', name: sampleName, note: t('Công thức minh họa'), action: onFloss }] : []),
     ...recipes.filter(recipe => normalize(recipe.name).includes(term)).map(recipe => ({ id: 'recipe:' + recipe.id, name: recipe.name, note: t('Công thức của tôi'), action: () => onRecipe(recipe) })),
-    ...foods.slice(0, 12).map(food => ({ id: food.id, name: foodName(food, locale), note: foodBasis(food, t), action: () => onFood(food) })),
+    ...foods.slice(0, 12).map(food => ({ id: food.id, name: foodName(food, locale), note: foodBasis(food, t, locale), action: () => onFood(food) })),
   ].slice(0, 14)
   return <Dialog title={t('Tìm thực phẩm hoặc công thức')} onClose={onClose}>
     <form onSubmit={event => { event.preventDefault(); results[0]?.action() }}>
-      <label className="search-field"><Search size={18} /><input type="search" autoFocus aria-label={t('Tra cứu nhanh')} placeholder={t('Ví dụ: ruốc ức gà, phở, salmon')} value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label className="search-field"><Search size={18} /><input type="search" autoFocus aria-label={t('Tra cứu nhanh')} placeholder={t('Ví dụ: ruốc ức gà, phở')} value={query} onChange={event => setQuery(event.target.value)} /></label>
       {loading && <p className="catalog-muted" role="status">{t('Đang tải toàn bộ kho USDA…')}</p>}
       <div className="quick-results">{results.length ? results.map(result => <Button key={result.id} variant="quiet" onClick={result.action}>
         <span><strong>{result.name}</strong><small>{result.note}</small></span><ChevronRight size={17} />

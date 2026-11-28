@@ -8,7 +8,7 @@ Với Node.js 22.12 trở lên, chạy `npm ci` và `npm run dev`. Dùng `npm ru
 
 ## Dữ liệu
 
-Kho thực phẩm tải từ `public/usda-catalog.json`, một bản trích xuất từ ba bộ dữ liệu USDA FoodData Central. Các bộ gồm SR Legacy (04/2018), FNDDS (2021–2023) và Foundation Foods (10/2026). Mỗi dòng giữ tên gốc, mã hồ sơ USDA và các giá trị trên 100 g. Tìm kiếm hỗ trợ tên gốc tiếng Anh và từ khóa tiếng Việt cho các món hoặc nguyên liệu thông dụng.
+Kho thực phẩm tải từ `public/usda-catalog.json`, một bản trích xuất từ ba bộ dữ liệu USDA FoodData Central. Các bộ gồm SR Legacy (04/2018), FNDDS (2021–2023) và Foundation Foods (10/2026). Mỗi dòng giữ tên gốc, mã hồ sơ USDA và các giá trị trên 100 g. Tìm kiếm hỗ trợ tên gốc tiếng Anh, từ đồng nghĩa tiếng Việt, truy vấn có số lượng như `1 quả trứng gà luộc`, chữ viết liền và lỗi gõ nhẹ.
 
 Chạy `python scripts/import_usda_catalog.py` để tạo lại kho từ ba bản tải chính thức. FNDDS dùng món ăn ghi nhận trong khảo sát tại Mỹ. Các món cùng tên có thể khác thành phần theo công thức.
 
@@ -20,11 +20,11 @@ Mẫu ruốc ức gà gồm 300 g ức gà đã nướng cho 100 g thành phẩm
 
 Trong máy tính khẩu phần, bấm **Thêm món**, chọn món và nhập khối lượng. Chọn ngày ăn rồi bấm **Lưu khẩu phần** để ghi các món thành một mục. Mở mục này trong nhật ký để xem lại thành phần tại thời điểm lưu. Biểu đồ trang **Tổng quan** đếm số mục đã lưu từng ngày trong 7, 30 hoặc 90 ngày.
 
-Các thẻ thành phần và biểu đồ tổng hợp các khẩu phần đã ghi vào ngày đang chọn. Thẻ năng lượng hiển thị khẩu phần được lưu gần nhất của ngày đó. Bấm thẻ hoặc mở một mục nhật ký để xem chi tiết.
+Các thẻ thành phần và biểu đồ mặc định tổng hợp các khẩu phần đã ghi vào ngày đang chọn. Dùng nút ba chấm trên thẻ đầu để xem từng khẩu phần hoặc từng món, gồm kcal và thành phần đã lưu. Món trong bản ghi cũ có thể được ước tính lại nếu tên khớp duy nhất với thực phẩm hoặc công thức hiện có.
 
 ## Ngôn ngữ và lưu trữ
 
-Giao diện hỗ trợ tiếng Việt, Anh, Nhật và Hàn. Tên gốc trong dữ liệu USDA và nội dung người dùng nhập được giữ nguyên, với nhãn đã dịch cho thực phẩm phổ biến.
+Giao diện hỗ trợ tiếng Việt, Anh, Nhật và Hàn. Trong chế độ tiếng Việt, kho ưu tiên tên đã dịch. Tên gốc USDA đi kèm để đối chiếu, và các bản dịch một phần hoặc mục chưa dịch có ghi chú riêng. Tên công thức do người dùng nhập được giữ nguyên.
 
 Trang **Dữ liệu của tôi** xuất hoặc nhập khẩu phần, công thức và nhật ký từ tệp JSON. Nhập dữ liệu gộp theo mã từng mục, dùng phiên bản trong tệp khi trùng mã. Người dùng có thể chuyển thiết bị bằng tệp mà không cần tài khoản.
 

@@ -1,3 +1,4 @@
+import { foodName } from './food-labels'
 import { normalize } from './model'
 import type { Food } from './nutrition'
 
@@ -8,9 +9,10 @@ const vietnameseAliases: ReadonlyArray<readonly [string, ...string[]]> = [
   ['phở bò', 'pho+beef'],
   ['phở gà', 'pho+chicken'],
   ['bánh phở|sợi phở', 'rice noodle', 'flat rice noodle'],
-  ['bánh mì|bánh mỳ', 'banh mi', 'vietnamese sandwich'],
+  ['bánh mì|bánh mỳ', 'banh mi', 'vietnamese sandwich', 'bread+french'],
+  ['bánh mì thịt|bánh mỳ thịt', 'banh mi+meat', 'vietnamese sandwich+meat'],
   ['bánh mì trắng|bánh mỳ trắng', 'bread+white'],
-  ['bánh mì que|bánh mì baguette', 'baguette'],
+  ['bánh mì que|bánh mì baguette', 'baguette', 'bread+french'],
   ['bún', 'rice vermicelli', 'rice noodle'],
   ['bún gạo|bún tươi', 'rice vermicelli', 'rice noodle'],
   ['bún bò huế', 'bun bo hue', 'hue+beef+rice noodle'],
@@ -22,14 +24,20 @@ const vietnameseAliases: ReadonlyArray<readonly [string, ...string[]]> = [
   ['sợi hủ tiếu khô', 'dried+rice noodle'],
   ['cơm tấm', 'com tam', 'vietnamese broken rice'],
   ['gạo tấm', 'broken rice'],
-  ['gỏi cuốn', 'goi cuon', 'vietnamese spring roll', 'fresh spring roll'],
-  ['chả giò|nem rán', 'cha gio', 'fried+spring roll', 'vietnamese egg roll'],
+  ['gỏi cuốn', 'goi cuon', 'vietnamese spring roll', 'fresh spring roll', 'roll+vegetable+rice paper+not fried'],
+  ['chả giò|nem rán', 'cha gio', 'fried+spring roll', 'vietnamese egg roll', 'egg roll'],
+  ['bánh tráng', 'rice paper'],
   ['bánh xèo', 'banh xeo', 'vietnamese pancake', 'vietnamese crepe'],
   ['bánh cuốn', 'banh cuon', 'vietnamese+steamed rice roll'],
   ['bánh chưng', 'banh chung'],
   ['bánh tét', 'banh tet'],
   ['bánh bao', 'baozi', 'steamed bun', 'bao bun'],
   ['bò kho', 'bo kho', 'vietnamese beef stew'],
+  ['canh gà|súp gà', 'chicken+soup'],
+  ['canh rau|súp rau củ', 'vegetable+soup'],
+  ['cháo gà', 'congee+chicken', 'rice porridge+chicken'],
+  ['cơm gà', 'rice bowl+chicken', 'rice+chicken'],
+  ['cơm chiên trứng|cơm rang trứng', 'fried rice+egg', 'rice+fried+egg'],
   ['cà phê sữa đá', 'vietnamese iced coffee', 'iced coffee+condensed milk'],
   ['trà sữa', 'milk tea', 'bubble tea'],
   ['ruốc gà|ruốc ức gà|chà bông gà', 'chicken floss'],
@@ -68,6 +76,12 @@ const vietnameseAliases: ReadonlyArray<readonly [string, ...string[]]> = [
   ['hàu|hào', 'oyster'],
   ['sò điệp', 'scallop'],
   ['trứng gà|trứng', 'egg'],
+  ['quả trứng|quả trứng gà', 'egg'],
+  ['trứng luộc|trứng gà luộc|trứng gà luộc chín', 'egg+hard boiled', 'egg+whole+boiled'],
+  ['trứng gà sống|trứng sống', 'egg+whole+raw'],
+  ['trứng ốp la|trứng chiên|trứng rán', 'egg+whole+fried', 'egg+fried'],
+  ['trứng tráng|trứng chiên đánh', 'egg+omelet', 'egg+omelette'],
+  ['trứng bác|trứng khuấy', 'scrambled egg'],
   ['trứng vịt', 'duck+egg'],
   ['trứng cút', 'quail+egg'],
   ['lòng trắng trứng', 'egg white'],
@@ -80,7 +94,7 @@ const vietnameseAliases: ReadonlyArray<readonly [string, ...string[]]> = [
   ['gạo lứt', 'rice+brown+raw', 'rice+brown+uncooked'],
   ['gạo trắng', 'rice+white+raw', 'rice+white+uncooked'],
   ['gạo nếp', 'glutinous rice', 'sticky rice', 'rice+glutinous'],
-  ['xôi', 'sticky rice+cooked', 'glutinous rice+cooked'],
+  ['xôi', 'sticky rice+cooked', 'glutinous rice+cooked', 'rice+glutinous+cooked'],
   ['yến mạch', 'oat', 'oatmeal'],
   ['ngô|bắp', 'corn'],
   ['mì trứng', 'egg noodle'],
@@ -214,7 +228,7 @@ const vietnameseAliases: ReadonlyArray<readonly [string, ...string[]]> = [
   ['không xương|bỏ xương', 'boneless'],
   ['đông lạnh', 'frozen'],
   ['đóng hộp', 'canned'],
-  ['sấy khô|phơi khô|khô', 'dried', 'dehydrated'],
+  ['sấy khô|phơi khô|khô', 'dried', 'dehydrated', 'dry'],
   ['muối chua|ngâm chua', 'pickled'],
   ['không thêm muối|không muối', 'without salt', 'no salt added', 'unsalted'],
 ]
@@ -226,6 +240,58 @@ const wordAliases: Readonly<Record<string, string>> = {
   peas: 'pea', leaves: 'leaf', fries: 'fry', fish: 'fish', vegetables: 'vegetable',
 }
 
+const preparationPatterns: ReadonlyArray<readonly [RegExp, RegExp]> = [
+  [/\b(?:song|raw|uncooked)\b/, /\b(?:song|raw|uncooked)\b/],
+  [/\b(?:luoc|boiled)\b/, /\b(?:luoc|boiled)\b/],
+  [/\b(?:hap|steamed)\b/, /\b(?:hap|steamed)\b/],
+  [/\bnuong\b/, /\b(?:nuong|roasted|grilled|baked|broiled)\b/],
+  [/\b(?:chien|ran|fried)\b/, /\b(?:chien|ran|fried)\b/],
+  [/\bxao\b/, /\b(?:xao|stir fried|sauteed)\b/],
+  [/\b(?:ham|braised|stewed)\b/, /\b(?:ham|stewed|braised)\b/],
+  [/\bap chao\b/, /\b(?:ap chao|pan fried|pan seared)\b/],
+  [/\b(?:dong lanh|frozen)\b/, /\b(?:dong lanh|frozen)\b/],
+  [/\b(?:dong hop|canned)\b/, /\b(?:dong hop|canned)\b/],
+  [/\b(?:say kho|phoi kho|dry|dried|dehydrated)\b/, /\b(?:say kho|phoi kho|dry|dried|dehydrated)\b/],
+  [/\b(?:nau chin|da nau|chin|cooked)\b/, /\b(?:nau chin|da nau|chin|cooked|boiled|steamed|roasted|grilled|baked|fried|braised|broiled|sauteed|stewed)\b/],
+  [/\b(?:roasted|grilled|baked|broiled|poached|smoked)\b/, /\b(?:roasted|grilled|baked|broiled|poached|smoked)\b/],
+]
+const supplements = /\b(?:babyfood|baby food|infant|formula)\b/
+const composites = /\b(?:with|sandwich|soup|salad|sauce|juice|cereal|breaded|breading|flavored|imitation|condiment|nugget)\b/
+
+function cleanQuery(query: string) {
+  return normalize(query).trim()
+    .replace(/^(?:(?:lam on\s+|please\s+)?(?:cho (?:toi|minh|em|tao|t)(?:\s+(?:xem|tim|biet))?|(?:tim|tra cuu)\s+(?:giup|ho)(?:\s+(?:toi|minh|em|tao))?|tim|tra cuu|can i get|show me|find me|search for|look up)\b[\s,:]+)+/, '')
+    .replace(/^(?:thanh phan dinh duong (?:cua|trong)|dinh duong (?:cua|trong)|tinh dinh duong (?:cua|cho)|thong tin ve|nutrition (?:in|for|of))\s+/, '')
+    .replace(/^(?:mon an|mon)\s+/, '')
+    .replace(/(?:^|[\s(])\d+(?:[.,]\d+)?\s*(?:kilograms?|grams?|k[gɡ]|mg|g|ml|lit|ounces?|oz|qua|trai|mieng|chen|bat|to|ly|coc|phan|servings?|pieces?|cups?)\b/g, ' ')
+    .replace(/^\d+(?:[.,]\d+)?\s+(?=[a-z])/, '')
+    .replace(/\b(?:giup (?:toi|minh|em)|voi a|please|cam on)\b[\s.!?]*$/, '')
+    .trim()
+}
+
+function editDistance(left: string, right: string, limit: number) {
+  if (Math.abs(left.length - right.length) > limit) return limit + 1
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index)
+  let earlier = previous
+  for (let row = 1; row <= left.length; row++) {
+    const current = [row]
+    let minimum = row
+    for (let column = 1; column <= right.length; column++) {
+      const same = left[row - 1] === right[column - 1]
+      let distance = Math.min(current[column - 1] + 1, previous[column] + 1, previous[column - 1] + Number(!same))
+      if (row > 1 && column > 1 && left[row - 1] === right[column - 2] && left[row - 2] === right[column - 1]) {
+        distance = Math.min(distance, earlier[column - 2] + 1)
+      }
+      current[column] = distance
+      minimum = Math.min(minimum, distance)
+    }
+    if (minimum > limit) return limit + 1
+    earlier = previous
+    previous = current
+  }
+  return previous[right.length]
+}
+
 function tokens(text: string): string[] {
   return (normalize(text).match(/[a-z0-9]+/g) ?? []).map(word => {
     if (Object.hasOwn(wordAliases, word)) return wordAliases[word]
@@ -234,7 +300,7 @@ function tokens(text: string): string[] {
 }
 
 type Aliases = readonly string[]
-type SearchEntry = { food: Food; english: string; display: string; curated: boolean }
+type SearchEntry = { food: Food; english: string; display: string; originalDisplay: string; preparation: string; baseScore: number }
 
 function phraseIn(haystack: string, phrase: string) {
   return haystack.includes(' ' + phrase + ' ')
@@ -256,11 +322,17 @@ export function makeFoodSearch(foods: readonly Food[]): (query: string) => reado
   const byFdcId = new Map<string, Food>()
   for (const food of foods) {
     const officialWords = tokens(food.name)
-    const displayedWords = tokens(food.vi)
+    const displayName = foodName(food, 'vi')
+    const displayedWords = tokens(displayName)
     const english = ' ' + officialWords.join(' ') + ' '
     const display = ' ' + displayedWords.join(' ') + ' '
-    const index = entries.push({ food, english, display, curated: display !== english }) - 1
-    if (display !== english || !byFdcId.has(String(food.fdcId))) byFdcId.set(String(food.fdcId), food)
+    const originalDisplay = ' ' + (displayName.normalize('NFC').toLowerCase().match(/\p{L}+/gu) ?? []).join(' ') + ' '
+    const preparation = (english + display).replace(/\b(?:not|non) (?:fried|cooked|grilled|baked|smoked)\b/g, '')
+    const curated = food.vi !== food.name
+    const complexity = Math.max(0, Math.min(9, officialWords.length - 5))
+    const baseScore = (curated ? 0 : 12) + complexity + (/\b(?:flavored|imitation|condiment)\b/.test(english) ? 8 : 0)
+    const index = entries.push({ food, english, display, originalDisplay, preparation, baseScore }) - 1
+    if (curated || !byFdcId.has(String(food.fdcId))) byFdcId.set(String(food.fdcId), food)
     for (const word of new Set([...officialWords, ...displayedWords])) {
       const list = postings.get(word)
       if (list) list.push(index)
@@ -290,6 +362,20 @@ export function makeFoodSearch(foods: readonly Food[]): (query: string) => reado
 
   const clauses = new Map<string, readonly number[]>()
   const keywords = [...postings.keys()]
+  const aliasWords = new Set([...phrases.keys()].flatMap(phrase => phrase.split(' ')))
+  const wordIsKnown = (word: string) => postings.has(word) || aliasWords.has(word)
+  const compact = new Map<string, string[]>()
+  const vocabulary = new Map<number, string[]>()
+  for (const word of new Set([...aliasWords, ...keywords])) {
+    if (word.length < 3 || word.length > 30 || !/^[a-z]+$/.test(word)) continue
+    const candidates = vocabulary.get(word.length)
+    if (candidates) candidates.push(word)
+    else vocabulary.set(word.length, [word])
+  }
+  for (const phrase of phrases.keys()) {
+    const words = phrase.split(' ')
+    if (words.length > 1) compact.set(words.join(''), words)
+  }
   function clauseMatches(clause: string): readonly number[] {
     const cached = clauses.get(clause)
     if (cached) return cached
@@ -324,38 +410,35 @@ export function makeFoodSearch(foods: readonly Food[]): (query: string) => reado
     return { groups, includesAliases }
   }
 
-  return (query: string) => {
-    const words = tokens(query)
-    if (!words.length) return foods
-    if (words.length === 1 && /^\d+$/.test(words[0])) {
-      const food = byFdcId.get(words[0])
-      return food ? [food] : []
-    }
+  function rank(words: string[], accentedAliases: readonly string[], fuzzy: boolean) {
     const needle = words.join(' ')
     const { groups, includesAliases } = resolveAliases(words)
-    // Bún contains a diacritic in Vietnamese. Exclude the English bread term on this spelling.
-    const vietnameseBun = words[0] === 'bun' && /^bún(?:\s|$)/iu.test(query.trim().normalize('NFC'))
-    const isSpecificDish = /^(?:pho|bun bo hue|bun thit nuong|bun rieu|com tam|goi cuon|cha gio|nem ran|hu tieu|banh mi|banh my|banh xeo|banh cuon|banh chung|banh tet)(?: |$)/.test(needle)
+    const requirements = preparationPatterns.filter(([queryPattern]) => queryPattern.test(needle)).map(([, match]) => match)
+    const isSpecificDish = /^(?:pho|bun bo hue|bun thit nuong|bun rieu|com tam|com ga|com chien|com rang|goi cuon|cha gio|nem ran|hu tieu|banh mi|banh my|banh xeo|banh cuon|banh chung|banh tet)(?: |$)/.test(needle)
+    const isChickenEgg = /\btrung ga\b/.test(needle)
+    const isChicken = /\bga\b/.test(needle) && !/\bga tay\b/.test(needle)
+    const wantsSupplement = supplements.test(needle)
+    const wantsComposite = composites.test(needle) || isSpecificDish
     const scores = new Map<number, number>()
     const setScore = (index: number, score: number) => {
+      const { english, preparation } = entries[index]
+      if (requirements.some(match => !match.test(preparation)) || supplements.test(english) && !wantsSupplement) return
+      if (isChickenEgg && /\b(?:duck|quail|goose|turkey)\b/.test(english)) return
+      if (isChicken && /\bturkey\b/.test(english) && !/\bchicken\b/.test(english)) return
+      if (composites.test(english) && !wantsComposite) score += fuzzy ? 12 : 6
       const former = scores.get(index)
       if (former === undefined || score < former) scores.set(index, score)
     }
-    const supplemental = / (?:babyfood|infant|flavored|imitation|condiment) /
-    const baseScore = (index: number) => {
-      const { english, curated } = entries[index]
-      return (curated ? 0 : 12) + (supplemental.test(english) && !supplemental.test(' ' + needle + ' ') ? 10 : 0)
-    }
-
     for (const index of intersection(words.map(posting))) {
-      const { english, display, curated } = entries[index]
-      if (vietnameseBun && !curated) continue
+      const { english, display, originalDisplay } = entries[index]
+      // An accented Vietnamese alias establishes the meaning of a folded word such as tôm or bún.
+      if (accentedAliases.some(term => !phraseIn(originalDisplay, term))) continue
       // If a dish name is entered, require its phrase instead of independent matches.
       if (isSpecificDish && !phraseIn(english, needle) && !phraseIn(display, needle)) continue
       const score = english === ' ' + needle + ' ' || display === ' ' + needle + ' ' ? -16
         : display.startsWith(' ' + needle + ' ') || english.startsWith(' ' + needle + ' ') ? -9
         : phraseIn(display, needle) || phraseIn(english, needle) ? -5 : 0
-      setScore(index, baseScore(index) + score)
+      setScore(index, entries[index].baseScore + score)
     }
 
     if (includesAliases) {
@@ -365,23 +448,101 @@ export function makeFoodSearch(foods: readonly Food[]): (query: string) => reado
         return [...combined].sort((a, b) => a - b)
       })
       for (const index of intersection(possible)) {
-        // Prefer plain ingredients, while retaining records for combinations that contain them.
-        const { english } = entries[index]
-        const composite = / (?:with|sandwich|soup|salad|sauce|juice|cereal) /.test(english)
-        const queryIsCombination = / (?:with|sandwich|soup|salad|sauce|juice|cereal) /.test(' ' + needle + ' ')
-        setScore(index, baseScore(index) + 4 + (composite && !queryIsCombination && !isSpecificDish ? 9 : 0))
+        setScore(index, entries[index].baseScore + 4)
       }
-    } else {
+    } else if (!fuzzy) {
       const prefix = words.at(-1)!
       if (prefix.length >= 3) {
         const related = keywords.filter(word => word !== prefix && word.startsWith(prefix))
         const prefixMatches = [...new Set(related.flatMap(posting))].sort((a, b) => a - b)
         for (const index of intersection([...words.slice(0, -1).map(posting), prefixMatches])) {
-          setScore(index, baseScore(index) + 30)
+          setScore(index, entries[index].baseScore + 30)
         }
       }
     }
 
-    return [...scores].sort(([a, aScore], [b, bScore]) => aScore - bScore || a - b).map(([index]) => entries[index].food)
+    return [...scores].sort(([a, aScore], [b, bScore]) => aScore - bScore || a - b)
+  }
+
+  function correctSpaces(words: string[]) {
+    const expanded = words.flatMap(word => !wordIsKnown(word) ? compact.get(word) ?? [word] : [word])
+    const variants = [expanded]
+    for (let index = 1; index < expanded.length; index++) {
+      const left = expanded[index - 1]
+      const right = expanded[index]
+      const joined = left + right
+      if (!wordIsKnown(left) || !wordIsKnown(right)) {
+        const recognized = compact.get(joined) ?? (wordIsKnown(joined) ? [joined] : null)
+        if (recognized) variants.push([...expanded.slice(0, index - 1), ...recognized, ...expanded.slice(index + 1)])
+      }
+    }
+    for (const [index, word] of expanded.entries()) {
+      if (wordIsKnown(word) || !/^[a-z]{7,30}$/.test(word)) continue
+      for (let split = 3; split <= word.length - 3; split++) {
+        const left = word.slice(0, split)
+        const right = word.slice(split)
+        const first = compact.get(left) ?? (wordIsKnown(left) ? [left] : null)
+        const second = compact.get(right) ?? (wordIsKnown(right) ? [right] : null)
+        if (first && second) variants.push([...expanded.slice(0, index), ...first, ...second, ...expanded.slice(index + 1)])
+      }
+    }
+    return variants
+  }
+
+  function spellings(word: string) {
+    if (wordIsKnown(word)) return [{ word, distance: 0 }]
+    if (!/^[a-z]{3,30}$/.test(word)) return []
+    const limit = word.length >= 8 ? 2 : 1
+    const similar: { word: string; distance: number }[] = []
+    for (let length = word.length - limit; length <= word.length + limit; length++) {
+      for (const candidate of vocabulary.get(length) ?? []) {
+        const distance = editDistance(word, candidate, limit)
+        if (distance <= limit) similar.push({ word: candidate, distance })
+      }
+    }
+    return similar.sort((a, b) => a.distance - b.distance || Number(aliasWords.has(b.word)) - Number(aliasWords.has(a.word)) ||
+      (postings.get(b.word)?.length ?? 0) - (postings.get(a.word)?.length ?? 0)).slice(0, 5)
+  }
+
+  return (query: string) => {
+    const identifier = /^(?:(?:fdc(?:\s*id)?|usda)\s*[:\s-]*)?#?([0-9]+)$/i.exec(query.trim())
+    if (identifier) {
+      const food = byFdcId.get(identifier[1])
+      return food ? [food] : []
+    }
+    const words = tokens(cleanQuery(query))
+    if (!words.length) return query.trim() ? [] : foods
+    const accentedAliases = (query.normalize('NFC').toLowerCase().match(/\p{L}+/gu) ?? []).filter(term => {
+      const word = tokens(term)[0]
+      return term !== normalize(term) && aliasWords.has(word) && words.includes(word)
+    })
+    const exact = rank(words, accentedAliases, false)
+    if (exact.length || words.length > 12) return exact.map(([index]) => entries[index].food)
+
+    for (const variant of correctSpaces(words)) {
+      if (variant.join(' ') === words.join(' ')) continue
+      const matches = rank(variant, accentedAliases, false)
+      if (matches.length) return matches.map(([index]) => entries[index].food)
+    }
+
+    // Keep already recognized terms intact, including explicit preparation words.
+    // Only explore a bounded set of spellings when both exact and separator forms fail.
+    let candidates: { words: string[]; distance: number }[] = [{ words: [], distance: 0 }]
+    for (const word of words) {
+      const variants = spellings(word)
+      if (!variants.length) return []
+      candidates = candidates.flatMap(candidate => variants.map(variant => ({
+        words: [...candidate.words, variant.word], distance: candidate.distance + variant.distance,
+      }))).filter(candidate => candidate.distance <= 3).sort((a, b) => a.distance - b.distance).slice(0, 12)
+    }
+    const best = new Map<number, number>()
+    for (const candidate of candidates) {
+      if (!candidate.distance) continue
+      for (const [index, score] of rank(candidate.words, accentedAliases, true)) {
+        const weighted = score + candidate.distance * 8
+        best.set(index, Math.min(best.get(index) ?? Infinity, weighted))
+      }
+    }
+    return [...best].sort(([a, aScore], [b, bScore]) => aScore - bScore || a - b).map(([index]) => entries[index].food)
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { nutrientKeys, type Nutrients } from './nutrition'
 
-export type JournalMealItem = { label: string; grams: number }
+export type JournalMealItem = { label: string; grams: number; nutrients?: Nutrients }
 export type JournalMeal = { items: readonly JournalMealItem[]; nutrients: Nutrients; date: string }
 export type JournalEntry = JournalMealItem & {
   id: string
@@ -32,7 +32,8 @@ function isMealItem(value: unknown): value is JournalMealItem {
   if (typeof value !== 'object' || value === null) return false
   const item = value as Partial<JournalMealItem>
   return typeof item.label === 'string' && Boolean(item.label.trim()) && item.label.length <= maxLabelLength &&
-    typeof item.grams === 'number' && Number.isFinite(item.grams) && item.grams > 0
+    typeof item.grams === 'number' && Number.isFinite(item.grams) && item.grams > 0 &&
+    (item.nutrients === undefined || isNutrientSnapshot(item.nutrients))
 }
 
 function areMealItems(value: unknown): value is JournalMealItem[] {
@@ -128,7 +129,9 @@ export function useJournal() {
 
   function addMeal({ items, nutrients, date }: JournalMeal): JournalEntry | null {
     if (!areMealItems(items) || !isNutrientSnapshot(nutrients) || !parseDate(date) || date > localDateKey()) return null
-    const snapshot = items.map(item => ({ label: item.label.trim(), grams: item.grams }))
+    const snapshot = items.map(({ label, grams, nutrients }) => ({
+      label: label.trim(), grams, ...(nutrients ? { nutrients: { ...nutrients } } : {}),
+    }))
     const grams = snapshot.reduce((sum, item) => sum + item.grams, 0)
     if (!Number.isFinite(grams)) return null
     const summary = snapshot.map(item => item.label).join(' + ')

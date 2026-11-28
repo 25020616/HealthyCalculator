@@ -181,7 +181,7 @@ export function Recipes({ catalog, recipes, onSave, onRemove, onUse }: RecipePro
                       setRatioInput(undefined)
                     }}><X size={16} aria-hidden /></Button>
                   {food && <div className="recipe-basis" id={noteId}>
-                    <span>{foodBasis(food, t)}</span>
+                    <span>{foodBasis(food, t, locale)}</span>
                     <a href={fdcFoodUrl(food.fdcId)} target="_blank" rel="noreferrer" aria-label={t('Mở dữ liệu USDA của {name}', { name: foodName(food, locale) })}>USDA <ExternalLink size={12} aria-hidden /></a>
                   </div>}
                   {!food && row.foodId && <p className="recipe-basis" id={noteId}>{t('Nguyên liệu này chưa có trong danh mục đã tải.')}</p>}

@@ -46,7 +46,7 @@ export function FoodPicker({
     const extras = extraOptions.filter(option => terms.every(term => normalize(option.label + ' ' + option.note).includes(term)))
       .slice(0, extraLimit)
     const results = searchFoods(catalog, query, locale).slice(0, maxResults - extras.length)
-    return [...extras, ...results.map(item => ({ id: item.id, label: foodName(item, locale), note: foodBasis(item, t) }))]
+    return [...extras, ...results.map(item => ({ id: item.id, label: foodName(item, locale), note: foodBasis(item, t, locale) }))]
   }, [catalog, extraOptions, open, query, locale, t])
   const activeIndex = options.findIndex(option => option.id === active)
 

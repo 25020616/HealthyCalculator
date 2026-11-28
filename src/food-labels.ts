@@ -1,4 +1,5 @@
 import type { Catalog } from './catalog'
+import { vietnameseFoodName } from './food-names-vi'
 import { normalize } from './model'
 import { foods, type Food } from './nutrition'
 import type { Locale, Translations, Translate } from './i18n'
@@ -59,17 +60,32 @@ export const basisTranslations: Translations = {
 }
 
 const starterNames = new Map(foods.map(food => [food.id, food.name]))
+const vietnameseNames = new WeakMap<Food, ReturnType<typeof vietnameseFoodName>>()
+
+function vietnameseLabel(food: Food) {
+  let localized = vietnameseNames.get(food)
+  if (!localized) {
+    localized = food.vi !== food.name ? { name: food.vi, partial: false } : vietnameseFoodName(food.fdcId, food.name)
+    vietnameseNames.set(food, localized)
+  }
+  return localized
+}
 
 export function foodName(food: Food, locale: Locale): string {
-  if (locale === 'vi') return food.vi
+  if (locale === 'vi') return vietnameseLabel(food).name
   const translated = names[food.id]
   if (locale === 'ja' && translated) return translated[0]
   if (locale === 'ko' && translated) return translated[1]
   return starterNames.get(food.id) ?? food.name
 }
 
-export function foodBasis(food: Food, t: Translate): string {
-  return t(food.basis)
+export function foodBasis(food: Food, t: Translate, locale?: Locale): string {
+  const basis = t(food.basis)
+  if (locale !== 'vi') return basis
+
+  const label = vietnameseLabel(food)
+  if (label.name === food.name) return basis + ' · Tên gốc tiếng Anh'
+  return [basis, label.partial && 'Bản dịch một phần', 'Tên gốc USDA: ' + food.name].filter(Boolean).join(' · ')
 }
 
 export function searchFoods(catalog: Catalog, query: string, locale: Locale): readonly Food[] {
